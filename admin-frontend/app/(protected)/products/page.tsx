@@ -1,9 +1,7 @@
 import { ProductsDataTable } from "./products-table"
 import { Suspense } from "react"
 import Loader from "@/components/loader/loader"
-import Link from "next/link"
 import { RoleGate } from "@/components/role-gate"
-import { Button } from "@/components/ui/button"
 import { requirePermission } from "@/lib/dal"
 import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 import { NewProductDialog } from "./new-product-dialog"
@@ -29,13 +27,9 @@ async function ProductsTableLoader({
   const includeArchived = params?.["archived"] === "1"
   // Re-checked here, not just in the <RoleGate> above: the gate decides what to
   // render, this is what actually guards the data.
-  const session = await requirePermission(
-    PERMISSIONS.PRODUCT_READ,
-    NO_READ_ACCESS
-  )
-  const { activeTenantId } = session
+  await requirePermission(PERMISSIONS.PRODUCT_READ, NO_READ_ACCESS)
 
-  const [error, initialData] = await fetchData<GetPaginatedResult<Product>>(
+  const [, initialData] = await fetchData<GetPaginatedResult<Product>>(
     "/api/products/paginated",
     {
       // Listed field by field rather than spread: an object literal is what makes

@@ -15,7 +15,7 @@ import { FORBIDDEN_FALLBACK_REASON, readForbiddenReason } from "@/lib/forbidden"
 
 /**
  * Shown when a permission gate denies the user. The `reason` param carries
- * plain Danish copy written by whichever gate redirected here.
+ * plain user-facing copy written by whichever gate redirected here.
  *
  * It lives under (protected) so the denial keeps the sidebar shell — the user
  * is signed in and needs a way onwards, not a bare error screen.

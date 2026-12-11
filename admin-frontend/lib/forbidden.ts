@@ -20,8 +20,8 @@ function clean(reason: string): string {
 }
 
 /**
- * Builds the redirect target. `reason` is plain Danish copy written at the call
- * site — the caller knows what was being guarded, so it words the denial.
+ * Builds the redirect target. `reason` is plain user-facing copy written at the
+ * call site — the caller knows what was being guarded, so it words the denial.
  */
 export function forbiddenPath(reason?: string): string {
   const text = reason ? clean(reason) : ""

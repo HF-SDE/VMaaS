@@ -18,7 +18,7 @@ export interface VendingMachineProps extends React.HTMLAttributes<HTMLDivElement
  */
 export function VendingMachine({
   children,
-  label = "Ur mom machine",
+  label = "Vending machine",
   status = "Ready",
   className,
   windowClassName,

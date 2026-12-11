@@ -28,7 +28,7 @@ export function RoleSelect({ tenant_roles, member }: RoleSelectProps) {
       return
     }
 
-    const [error, data] = await fetchData(
+    const [error] = await fetchData(
       `/api/tenants/members/${member.user.id}/role`,
       {
         method: "PUT",

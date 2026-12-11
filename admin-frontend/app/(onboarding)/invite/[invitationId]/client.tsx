@@ -22,6 +22,7 @@ import {
   respondToInvite,
 } from "@/app/(onboarding)/actions"
 import { formatExpiry } from "@/app/(onboarding)/invitation-card"
+import { inviteErrorMessage } from "@/app/(onboarding)/messages"
 
 import { InviteProblem } from "./problem"
 
@@ -119,7 +120,7 @@ export function InviteClient({
       // Redirects on success, so anything after this ran only on failure.
       const error = await acceptInviteAndEnter(invite.id)
       if (error) {
-        toast.error(responseErrorMessage(error.status))
+        toast.error(inviteErrorMessage(error.status))
         router.refresh()
       }
     })
@@ -129,7 +130,7 @@ export function InviteClient({
     startTransition(async () => {
       const [error] = await respondToInvite(invite.id, "rejected")
       if (error) {
-        toast.error(responseErrorMessage(error.status))
+        toast.error(inviteErrorMessage(error.status))
         return
       }
       toast.success(`Declined the invitation to ${invite.tenantName}.`)
@@ -176,23 +177,6 @@ export function InviteClient({
       </CardFooter>
     </Card>
   )
-}
-
-/** The invitation may have been settled in another tab, or revoked, between
- *  this page rendering and the button being pressed. */
-function responseErrorMessage(status: number): string {
-  switch (status) {
-    case 401:
-      return "Your session expired. Please sign in again."
-    case 403:
-      return "That invitation was sent to a different email address."
-    case 404:
-      return "That invitation no longer exists."
-    case 409:
-      return "That invitation has already been used or has expired."
-    default:
-      return "Something went wrong. Please try again."
-  }
 }
 
 function Row({

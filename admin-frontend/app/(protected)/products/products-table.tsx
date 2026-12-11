@@ -71,9 +71,9 @@ function readNumber(raw: string | null, fallback: number): number {
 // ---------------------------------------------------------------------------
 
 /**
- * Client component that wires the reusable `<DataTable>` to the
- * `getProductsAction` server action with server-side pagination, sorting,
- * and debounced search.
+ * Client component that wires the reusable `<DataTable>` to
+ * `GET /api/products/paginated` with server-side pagination, sorting, and
+ * debounced search.
  *
  * **URL query params** drive the table state so the view is shareable
  * and survives browser back/forward navigation:
@@ -82,6 +82,7 @@ function readNumber(raw: string | null, fallback: number): number {
  *  - `q`        – search query
  *  - `orderBy`  – column id to sort by
  *  - `orderDir` – "asc" | "desc"
+ *  - `archived` – "1" to include archived products
  *
  * **Column visibility** is persisted in `localStorage` under the key
  * `products-table:column-visibility`.
@@ -199,7 +200,7 @@ export function ProductsDataTable({
 
   // Skip the first fetch when the server already provided data for the
   // current params — subsequent param changes (page, sort, search) will
-  // still trigger a fresh Server Action call as normal.
+  // still trigger a fresh request as normal.
   const skipFirstFetch = React.useRef(initialData !== undefined)
 
   React.useEffect(() => {

@@ -160,9 +160,9 @@ export function CreateSiteForm({
           body: values,
         })
 
-        // The page's own permission gate redirects to /forbidden, so a
-        // `forbidden` here means the backend itself denied the write — no
-        // redirect happens there, which would otherwise leave the button silent.
+        // The page's write gate only hides the trigger (it does not redirect),
+        // so a FORBIDDEN here means the backend itself denied the write. Nothing
+        // else redirects for it, so do it here rather than leave the button silent.
         if (error) {
           const reason = error.reason
           switch (reason) {

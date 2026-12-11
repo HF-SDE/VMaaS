@@ -18,9 +18,6 @@ export function sitesErrorMessage(status: number): string {
   }
 }
 
-/** What the user was trying to do, used to word a failed write. */
-export type SiteWriteAction = "create" | "save" | "delete"
-
 /**
  * Wording for a write, where the same status means something else than it does
  * on a read — a 403 here is a missing write permission, not missing access to

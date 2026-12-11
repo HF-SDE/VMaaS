@@ -50,7 +50,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu"
-import Image from "next/image"
 import { UserAvatarProps, UserAvatar } from "./user-avatar"
 import { useSession } from "@/lib/session-provider"
 import { TeamSwitcher } from "./team-switcher"
@@ -64,7 +63,6 @@ interface NavItem {
   requiredPermission?: PermissionKey
   /** Only shown to super admins */
   superAdminOnly?: boolean
-  feature?: "brew-log"
   items?: {
     title: string
     url: string
@@ -72,17 +70,14 @@ interface NavItem {
     requiredPermission?: PermissionKey
     /** Only shown to super admins */
     superAdminOnly?: boolean
-    feature?: "brew-log"
   }[]
 }
 
 interface AppSidebarProps {
-  versions: string[]
   navMain: NavItem[]
 }
 
 const data: AppSidebarProps = {
-  versions: ["1.0.1", "1.1.0-alpha", "2.0.0-beta1"],
   navMain: [
     {
       title: "Dashboard",
@@ -135,11 +130,6 @@ const data: AppSidebarProps = {
           requiredPermission: "user:view",
           icon: <UserRound />,
         },
-        // {
-        //   title: "Permissions",
-        //   url: "/permissions",
-        //   icon: <ArrowRightLeft />,
-        // },
         {
           title: "Roles",
           url: "/roles",
@@ -184,34 +174,6 @@ function getVisibleNavItems(
 }
 
 const SIDEBAR_OPEN_GROUPS_STORAGE_KEY = "app-sidebar:open-groups"
-const EMPTY_PERMISSIONS: string[] = []
-
-function readSidebarOpenGroups(): Record<string, boolean> {
-  if (typeof window === "undefined") return {}
-
-  try {
-    const raw = localStorage.getItem(SIDEBAR_OPEN_GROUPS_STORAGE_KEY)
-    if (!raw) return {}
-
-    const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return {}
-    }
-
-    return Object.entries(parsed).reduce<Record<string, boolean>>(
-      (state, [title, isOpen]) => {
-        if (typeof isOpen === "boolean") {
-          state[title] = isOpen
-        }
-
-        return state
-      },
-      {}
-    )
-  } catch {
-    return {}
-  }
-}
 
 function writeSidebarOpenGroups(state: Record<string, boolean>) {
   try {
@@ -219,17 +181,6 @@ function writeSidebarOpenGroups(state: Record<string, boolean>) {
   } catch {
     // Ignore quota and browser storage errors.
   }
-}
-
-function buildSidebarOpenGroupsState(
-  groupTitles: string[],
-  currentState: Record<string, boolean>,
-  storedState: Record<string, boolean>
-) {
-  return groupTitles.reduce<Record<string, boolean>>((state, title) => {
-    state[title] = currentState[title] ?? storedState[title] ?? true
-    return state
-  }, {})
 }
 
 function SidebarNavigationSkeleton() {
@@ -355,7 +306,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         )}
       </SidebarHeader>
       <SidebarContent className="gap-0">
-        {/* We create a collapsible SidebarGroup for each parent. */}
+        {/* An entry with no children, or exactly one visible child, renders as a single link; one with more renders as a collapsible group. */}
         {shouldShowNavSkeleton ? (
           <SidebarNavigationSkeleton />
         ) : (

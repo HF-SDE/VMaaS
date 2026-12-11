@@ -1,7 +1,7 @@
 import { formatPrice } from "@/lib/utils"
 import type { MachineKpi } from "@vmaas/shared/types/machine"
 
-import { KpiCard, TrendBadge } from "./card-container"
+import { KpiCard } from "./card-container"
 
 /**
  * What the machine took over the KPI window.
@@ -18,7 +18,6 @@ export function SalesSummaryCard({ kpi }: { kpi: MachineKpi }) {
     <KpiCard
       label={`Revenue · last ${kpi.days} days`}
       value={formatPrice(revenue.current)}
-
       headline={count.current === 1 ? "1 sale" : `${count.current} sales`}
       detail={`${formatPrice(revenue.previous)} over the ${kpi.days} days before`}
     />

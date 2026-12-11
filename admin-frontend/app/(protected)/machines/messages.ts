@@ -42,13 +42,10 @@ export function slotWriteErrorMessage(status: number): string {
   }
 }
 
-/** What the user was trying to do, used to word a failed write. */
-export type MachineWriteAction = "create" | "save" | "delete" | "archive"
-
 /**
- * Wording for a write, where the same `reason` means something else than it
+ * Wording for a write, where the same status means something else than it
  * does on a read — a 403 here is a missing write permission, not missing access
- * to the section, and CONFLICT only ever comes back from a blocked delete.
+ * to the section, and 409 only ever comes back from a blocked delete.
  */
 export function machineWriteErrorMessage(status: number): string {
   switch (status) {

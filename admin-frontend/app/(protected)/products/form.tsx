@@ -55,7 +55,6 @@ export function ProductForm({
     defaultValues,
     validators: {
       onSubmit: createProductSchema.shape.body,
-      // onBlur: createProductSchema.shape.body,
     },
 
     onSubmit: async ({ value }) => {
@@ -157,9 +156,9 @@ export function CreateProductForm({
           body: { name: values.name, price: values.price },
         })
 
-        // The action's own permission gate redirects to /forbidden, so a
-        // `forbidden` here means the backend itself denied the write — no
-        // redirect happens there, which would otherwise leave the button silent.
+        // The page's write gate only hides the trigger (it does not redirect),
+        // so a FORBIDDEN here means the backend itself denied the write. Nothing
+        // else redirects for it, so do it here rather than leave the button silent.
         if (error) {
           const reason = error.reason
           switch (reason) {
@@ -174,8 +173,7 @@ export function CreateProductForm({
             case "UNAUTHORIZED":
               router.push("/login")
               break
-            // No NOT_FOUND or CONFLICT arm: POST /api/products answers neither,
-            // so CreateProductError does not carry them.
+            // No NOT_FOUND or CONFLICT arm: POST /api/products answers neither.
             case "BAD_REQUEST":
             case "BACKEND_ERROR":
             case "NETWORK_ERROR":
@@ -225,8 +223,7 @@ export function EditProductForm({
         toast.success("Product saved.")
         trackPriceSync(product.publish)
         onSaved()
-        // The action revalidated the path; this is what makes the open page
-        // re-render with the saved values.
+        // This is what makes the open page re-render with the saved values.
         router.refresh()
         return null
       }}
