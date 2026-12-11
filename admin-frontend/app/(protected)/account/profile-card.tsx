@@ -80,7 +80,7 @@ function NameForm({ name }: { name: string }) {
     onSubmit: async ({ value }) => {
       const [error] = await fetchData("/api/me", {
         method: "PUT",
-        body: { name },
+        body: { name: value.name },
       })
 
       if (error) {

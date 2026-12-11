@@ -160,31 +160,24 @@ export function CreateSiteForm({
           body: values,
         })
 
-        // The page's write gate only hides the trigger (it does not redirect),
-        // so a FORBIDDEN here means the backend itself denied the write. Nothing
-        // else redirects for it, so do it here rather than leave the button silent.
+        // Branching on error.status, not error.reason: `reason` is only the
+        // HTTP status text (see claim-form.tsx). The page's write gate only
+        // hides the trigger (it does not redirect), so a 403 here means the
+        // backend itself denied the write. Nothing else redirects for it, so do
+        // it here rather than leave the button silent.
         if (error) {
-          const reason = error.reason
-          switch (reason) {
-            case "FORBIDDEN":
-              router.push(
-                "/forbidden?reason=" +
-                  encodeURIComponent(
-                    "You do not have permission to create sites."
-                  )
-              )
-              break
-            case "UNAUTHORIZED":
-              router.push("/login")
-              break
-            // No NOT_FOUND or CONFLICT arm: POST /api/sites answers neither.
-            case "BAD_REQUEST":
-            case "BACKEND_ERROR":
-            case "NETWORK_ERROR":
-              toast.error(siteWriteErrorMessage(error.status))
-              break
-            default:
-              throw new Error(`Unhandled error - reason: ${reason}`)
+          if (error.status === 403) {
+            router.push(
+              "/forbidden?reason=" +
+                encodeURIComponent(
+                  "You do not have permission to create sites."
+                )
+            )
+          } else if (error.status === 401) {
+            router.push("/login")
+          } else {
+            // POST /api/sites answers neither 404 nor 409.
+            toast.error(siteWriteErrorMessage(error.status))
           }
         } else {
           triggerCloseDialog()

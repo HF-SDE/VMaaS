@@ -36,7 +36,7 @@ export function RoleSelect({ tenant_roles, member }: RoleSelectProps) {
       }
     )
     if (error) {
-      toast.error("Failed to update role - status: " + error)
+      toast.error("Failed to update role - status: " + error.status)
     } else {
       toast.success("Role updated successfully")
     }

@@ -95,6 +95,7 @@ export function ProductActions({
             })
             if (error) {
               toast.error(productWriteErrorMessage(error.status))
+              return
             }
             toast.success(`"${name}" deleted.`)
             setDeleteOpen(false)
