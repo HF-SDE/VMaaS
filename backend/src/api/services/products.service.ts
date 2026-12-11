@@ -259,8 +259,14 @@ export async function deleteProductService(
         return err(PRODUCT_NOT_FOUND);
       }
 
+      // A slot or sale started referencing the product between the count above
+      // and the delete, so the restrict constraint fired where the count had
+      // said the product was unused.
       if (error.code === "P2003") {
-        return unknownError("deleting", error);
+        return err({
+          reason: "PRODUCT_REFERENCED",
+          message: "The product is referenced by other data.",
+        });
       }
     }
 
