@@ -563,11 +563,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
-  /machines/without-tenant/{id}:
+  /machines/{id}/layout:
     get:
       tags: [Machines (superadmin)]
-      summary: Maskine uden tenant
-      description: "**Auth · SuperAdmin.** Slots sorteret efter `slotNumber`."
+      summary: Maskine til slot-layout-editoren
+      description: "**Auth · SuperAdmin.** Med eller uden tenant. Slots sorteret efter `slotNumber`, pins efter `number`."
       parameters:
         - $ref: "#/components/parameters/Id"
       responses:
@@ -575,7 +575,7 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/MachineWithoutTenant" }
+              schema: { $ref: "#/components/schemas/MachineForLayout" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -596,11 +596,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [machineId, columns, rows, slots]
+              required: [machineId, columns, rows, stepsPerVend, slots]
               properties:
                 machineId: { type: string, format: uuid }
                 columns: { type: integer, minimum: 1 }
                 rows: { type: integer, minimum: 1 }
+                stepsPerVend: { type: integer, minimum: 1, maximum: 65535 }
                 slots:
                   type: array
                   items:
@@ -614,6 +615,16 @@ paths:
                       beginY: { type: integer, minimum: 0 }
                       endY: { type: integer, minimum: 0, description: "≥ beginY" }
                       capacity: { type: integer, minimum: 0 }
+                      pins:
+                        type: array
+                        maxItems: 6
+                        default: []
+                        items:
+                          type: object
+                          required: [number]
+                          properties:
+                            number: { type: integer, minimum: 0, maximum: 33, description: "Ikke 1, 3, 4, 6–11, 16, 17; unik på tværs af layoutet" }
+                            description: { type: string, maxLength: 60 }
       responses:
         "200":
           description: OK
@@ -623,6 +634,100 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Slot" }
         "400": { description: "Valideringsfejl, eller `One or more slots do not belong to this machine`", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: Slots der skulle fjernes, har stadig lager
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  slots: { type: array, items: { type: integer } }
+              example: { error: "These slots still hold stock and cannot be removed: #3, #5", slots: [3, 5] }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /machines/{id}/publish-configuration:
+    post:
+      tags: [Machines (superadmin)]
+      summary: Publicér konfiguration
+      description: |
+        **Auth · SuperAdmin.** Publicerer maskinens nuværende slots, priser og ledningsføring som næste
+        konfigurationsversion og sender maskinen en `apply_configuration`-kommando, hvis den har både tenant
+        og site (ellers er `commandId` `null`). Med `fromVersion` er det en rollback: den versions gemte
+        payload skrives som næste version, med det nuværende lager. Tjekkene bag `422` laves kun uden
+        `fromVersion`.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fromVersion: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version: { type: integer }
+                  commandId: { type: string, nullable: true }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: "`The machine has no slots to publish.` eller `These slots have no motor pins: #1, #2`"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  slots: { type: array, items: { type: integer } }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /machines/{id}/configurations:
+    get:
+      tags: [Machines (superadmin)]
+      summary: Publicerede konfigurationsversioner
+      description: "**Auth · SuperAdmin.** Nyeste først, og om de nuværende rækker afviger fra den nyeste version (`drift` er `null`, hvis intet er publiceret)."
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        version: { type: integer }
+                        createdAt: { type: string, format: date-time }
+                        createdBy:
+                          type: object
+                          nullable: true
+                          properties:
+                            name: { type: string }
+                  drift:
+                    type: object
+                    nullable: true
+                    properties:
+                      wiring: { type: boolean }
+                      prices: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1034,7 +1139,15 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ProductDetail" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ProductDetail"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        description: Tom, medmindre bodyen indeholder `price`.
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1336,7 +1449,15 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SlotListItem" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SlotListItem"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        description: Tom, medmindre bodyen indeholder `price`, `productId` eller `quantity`.
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
         "400": { description: "Valideringsfejl, eller `The selected product does not exist`", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1348,6 +1469,34 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
               example: { error: "The quantity does not fit the slot's capacity" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /slots/{id}/confirm-count:
+    post:
+      tags: [Slots]
+      summary: Bekræft optælling
+      description: "**Auth · Tenant · Subscription · `slot:manage`.** Registrerer at slotten er talt op, og at mængden allerede stemmer, og publicerer priser og lager til maskinen. Ingen body."
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SlotListItem"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/SubscriptionRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "500": { $ref: "#/components/responses/ServerError" }
 
   # ───────────────────────────── Sales ─────────────────────────────
@@ -2359,6 +2508,7 @@ components:
         activatedAt: { type: string, format: date-time, nullable: true }
         disabledAt: { type: string, format: date-time, nullable: true }
         disabledReason: { type: string, nullable: true }
+        stepsPerVend: { type: integer, description: Default 6400 }
         siteId: { type: string, format: uuid, nullable: true }
     MachineListItem:
       allOf:
@@ -2415,6 +2565,36 @@ components:
             slots:
               type: array
               items: { $ref: "#/components/schemas/Slot" }
+    MachineForLayout:
+      allOf:
+        - $ref: "#/components/schemas/Machine"
+        - type: object
+          properties:
+            site:
+              type: object
+              nullable: true
+              properties:
+                id: { type: string, format: uuid }
+                name: { type: string }
+                city: { type: string, nullable: true }
+            slots:
+              type: array
+              items:
+                allOf:
+                  - $ref: "#/components/schemas/Slot"
+                  - type: object
+                    properties:
+                      pins:
+                        type: array
+                        items: { $ref: "#/components/schemas/Pin" }
+    Pin:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        machineId: { type: string, format: uuid }
+        slotId: { type: string, format: uuid }
+        number: { type: integer }
+        description: { type: string, nullable: true }
     Product:
       type: object
       properties:
@@ -2492,6 +2672,13 @@ components:
               properties:
                 id: { type: string, format: uuid }
                 name: { type: string }
+    PricePublishOutcome:
+      type: object
+      properties:
+        machineId: { type: string, format: uuid }
+        machineName: { type: string }
+        status: { type: string, enum: [sent, offline, unchanged, not_published] }
+        commandId: { type: string, nullable: true }
     LowStockSlot:
       type: object
       properties:

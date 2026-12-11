@@ -28,7 +28,6 @@
   "devDependencies": {
     "@trivago/prettier-plugin-sort-imports": "^4.3.0",
     "concurrently": "^10.0.5",
-    "eslint-plugin-jsdoc": "^62.7.1",
     "prettier": "^3.4.2",
     "prettier-plugin-tailwindcss": "^0.6.5"
   }

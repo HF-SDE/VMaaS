@@ -19,7 +19,9 @@
     { "name": "lib: vmaas-keypad", "path": "shared/vmaas-keypad" },
     { "name": "lib: vmaas-motor", "path": "shared/vmaas-motor" },
     { "name": "lib: vmaas-protocol", "path": "shared/vmaas-protocol" },
-    { "name": "lib: vmaas-purchase", "path": "shared/vmaas-purchase" }
+    { "name": "lib: vmaas-purchase", "path": "shared/vmaas-purchase" },
+    { "name": "lib: vmaas-renewal", "path": "shared/vmaas-renewal" },
+    { "name": "lib: vmaas-stock", "path": "shared/vmaas-stock" }
   ],
   "settings": {
     // Keep build output and downloaded ESP-IDF components out of the explorer

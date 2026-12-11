@@ -185,7 +185,7 @@ of them falls back to a built-in default if the file does not supply it.
 
 | Setting | Field | Value shipped |
 | --- | --- | --- |
-| Machine name on screen and in the phone app | `device.name` | `VMaaS-0042` |
+| Machine name on screen and in the phone app | `device.name` | empty — the name is derived from the MAC address, e.g. `VMaaS-3C7A91` |
 | How long a key must hold before it counts | `timings.keypad_debounce_ms` | 20 ms |
 | Inactivity before a half-typed slot is dropped | `timings.slot_entry_timeout_ms` | 10 000 ms |
 | How long a result line stays up | `timings.slot_entry_result_hold_ms` | 2 000 ms |

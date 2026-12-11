@@ -153,12 +153,25 @@ forkert værdi falder tilbage til default.
 | --- | --- |
 | `Tenant` | `id`, `name`, `createdAt` |
 | `User` | `id`, `email`, `name`, `emailVerified`, `image`, `isSuperAdmin`, `createdAt`, `updatedAt` |
-| `Machine` | `id`, `serialNumber`, `tenantId`, `name`, `description`, `status` (`never_seen` \| `online` \| `offline` \| `error`), `lastConnectionEventAt`, `registrationStatus` (`unregistered` \| `claimed` \| `permanent_locked`), `createdAt`, `claimedAt`, `activatedAt`, `disabledAt`, `disabledReason`, `siteId` |
+| `Machine` | `id`, `serialNumber`, `tenantId`, `name`, `description`, `status` (`never_seen` \| `online` \| `offline` \| `error`), `lastConnectionEventAt`, `registrationStatus` (`unregistered` \| `claimed` \| `permanent_locked`), `createdAt`, `claimedAt`, `activatedAt`, `disabledAt`, `disabledReason`, `stepsPerVend` (heltal, default 6400), `siteId` |
 | `Product` | `id`, `tenantId`, `name`, `price` (Decimal-streng), `createdAt`, `archivedAt` |
 | `Site` | `id`, `tenantId`, `name`, `addressLine1`, `postalCode`, `city`, `countryCode`, `latitude`, `longitude` (Decimal-strenge), `contactName`, `contactPhone`, `contactEmail`, `createdAt`, `updatedAt` |
 | `Slot` | `id`, `machineId`, `productId`, `slotNumber`, `beginX`, `endX`, `beginY`, `endY`, `quantity`, `capacity`, `price` (Decimal-streng eller `null`) |
 | `Sale` | `id`, `tenantId`, `machineId`, `productId`, `status` (`pending` \| `completed` \| `failed` \| `refunded`), `price`, `createdAt`, `completedAt` |
 | `SimpleSite` | `id`, `name`, `city` |
+
+**PricePublishOutcome** – én maskines resultat i `publish`-feltet, som
+`PATCH /api/products/:id`, `PATCH /api/slots/:id` og `POST /api/slots/:id/confirm-count`
+svarer med:
+
+```ts
+PricePublishOutcome = {
+  machineId: string;
+  machineName: string;
+  status: "sent" | "offline" | "unchanged" | "not_published";
+  commandId: string | null;
+}
+```
 
 ---
 
@@ -452,6 +465,10 @@ MachineDetail = MachineListItem & {
 }
 
 MachineWithoutTenant = Machine & { site: SimpleSite | null; slots: Slot[] }
+
+MachineForLayout = Machine & { site: SimpleSite | null; slots: (Slot & { pins: Pin[] })[] }
+
+Pin = { id: string; machineId: string; slotId: string; number: number; description: string | null }
 ```
 
 ### Superadmin-routes (ikke tenant-scoped)
@@ -464,13 +481,14 @@ Maskiner der endnu ikke er tildelt en tenant. **Auth · SuperAdmin.**
 | --- | --- |
 | `200` | `MachineWithoutTenant[]` |
 
-#### `GET /api/machines/without-tenant/:id`
+#### `GET /api/machines/:id/layout`
 
-**Auth · SuperAdmin.** **Params:** `id` (uuid).
+Én maskine til slot-layout-editoren, uanset om den har en tenant. **Auth · SuperAdmin.**
+**Params:** `id` (uuid).
 
 | Status | Body |
 | --- | --- |
-| `200` | `MachineWithoutTenant` (slots sorteret efter `slotNumber`) |
+| `200` | `MachineForLayout` (slots sorteret efter `slotNumber`, pins efter `number`) |
 | `400` | Valideringsfejl |
 | `404` | `{ "error": "Machine not found" }` |
 | `500` | `{ "error": "An unknown error occurred while loading the machine" }` |
@@ -500,25 +518,61 @@ opdateres, og gemte slots der ikke er med, slettes. **Auth · SuperAdmin.**
   machineId: string;   // uuid
   columns: number;     // heltal ≥ 1
   rows: number;        // heltal ≥ 1
+  stepsPerVend: number;  // heltal 1–65535, gemmes på maskinen
   slots: {
     id?: string;       // uuid, udelades for nye slots
     slotNumber: number;
     beginX: number; endX: number;   // 0-baseret, end ≥ begin
     beginY: number; endY: number;
     capacity: number;  // heltal ≥ 0
+    pins?: { number: number; description?: string }[];  // max 6, default []
   }[];
 }
 ```
 
 Valideringen afviser også layouts hvor slots ligger uden for gitteret, har
-duplikerede `slotNumber`/`id`, overlapper, eller har tom plads under sig.
+duplikerede `slotNumber`/`id`, overlapper, eller har tom plads under sig. Pins skal
+være GPIO 0–33 og ikke 1, 3, 4, 6–11, 16 eller 17, en GPIO må kun bruges af én slot,
+og `description` er max 60 tegn.
 
 | Status | Body |
 | --- | --- |
 | `200` | `Slot[]` |
 | `400` | Valideringsfejl, eller `{ "error": "One or more slots do not belong to this machine" }` |
 | `404` | `{ "error": "Machine not found" }` |
+| `422` | `{ "error": "These slots still hold stock and cannot be removed: #3, #5", "slots": number[] }` |
 | `500` | `{ "error": "An unknown error occurred while saving the slot layout" }` |
+
+#### `POST /api/machines/:id/publish-configuration`
+
+Publicerer maskinens nuværende slots, priser og ledningsføring som næste
+konfigurationsversion og sender maskinen en `apply_configuration`-kommando, hvis den
+har både tenant og site (ellers er `commandId` `null`). **Auth · SuperAdmin.**
+
+**Params:** `id` (uuid). **Body** (valgfri): `{ "fromVersion"?: number }` (heltal ≥ 1).
+Med `fromVersion` er det en rollback: den versions gemte payload skrives som næste
+version, med det nuværende lager. Tjekkene bag `422` laves kun uden `fromVersion`.
+
+| Status | Body |
+| --- | --- |
+| `200` | `{ "version": number, "commandId": string \| null }` |
+| `400` | Valideringsfejl |
+| `404` | `{ "error": "No such machine." }` eller `{ "error": "This machine has no version <n>." }` |
+| `422` | `{ "error": "The machine has no slots to publish." }` eller `{ "error": "These slots have no motor pins: #1, #2", "slots": number[] }` |
+| `500` | `{ "error": "An unknown error occurred while publishing the configuration" }` |
+
+#### `GET /api/machines/:id/configurations`
+
+Maskinens publicerede versioner, nyeste først, og om de nuværende rækker afviger fra
+den nyeste version (`drift` er `null`, hvis intet er publiceret). **Auth · SuperAdmin.**
+**Params:** `id` (uuid).
+
+| Status | Body |
+| --- | --- |
+| `200` | `{ "versions": { "version": number, "createdAt": string, "createdBy": { "name": string } \| null }[], "drift": { "wiring": boolean, "prices": boolean } \| null }` |
+| `400` | Valideringsfejl |
+| `404` | `{ "error": "No such machine." }` |
+| `500` | `{ "error": "An unknown error occurred while listing configurations" }` |
 
 ### Tenant-routes
 
@@ -718,10 +772,12 @@ Til produkt-pickeren. **`product:read`.**
 
 | Status | Body |
 | --- | --- |
-| `200` | `ProductDetail` |
+| `200` | `ProductDetail & { publish: PricePublishOutcome[] }` |
 | `400` | Valideringsfejl |
 | `404` | `{ "error": "Product not found" }` |
 | `500` | `{ "error": "An unknown error occurred while updating the product" }` |
+
+`publish` er tom, medmindre bodyen indeholder `price`.
 
 ### `DELETE /api/products/:id`
 
@@ -914,11 +970,27 @@ bruger. **`slot:manage`.**
 
 | Status | Body |
 | --- | --- |
-| `200` | `SlotListItem` |
+| `200` | `SlotListItem & { publish: PricePublishOutcome[] }` |
 | `400` | Valideringsfejl, eller `{ "error": "The selected product does not exist" }` |
 | `404` | `{ "error": "Slot not found" }` |
 | `409` | `{ "error": "The quantity does not fit the slot's capacity" }` |
 | `500` | `{ "error": "An unknown error occurred while updating the slot" }` |
+
+`publish` er tom, medmindre bodyen indeholder `price`, `productId` eller `quantity`.
+
+### `POST /api/slots/:id/confirm-count`
+
+Registrerer at slotten er talt op, og at mængden allerede stemmer, og publicerer
+priser og lager til maskinen. **`slot:manage`.**
+
+**Params:** `id` (uuid). Ingen body.
+
+| Status | Body |
+| --- | --- |
+| `200` | `SlotListItem & { publish: PricePublishOutcome[] }` |
+| `400` | Valideringsfejl |
+| `404` | `{ "error": "Slot not found" }` |
+| `500` | `{ "error": "An unknown error occurred while confirming the count" }` |
 
 ---
 
@@ -1379,5 +1451,3 @@ klient – eller rette:
 5. **`POST /tenants`** har ikke `validate()` og ignorerer `createTenantSchema`.
 6. **`POST /device/certificate/renew`** svarer `"Activation rejected"` ved en afvist
    CSR, selvom det er en fornyelse.
-7. **`DELETE /tenants/members/:userId`** har to `console.log`-debuglinjer i
-   controlleren.

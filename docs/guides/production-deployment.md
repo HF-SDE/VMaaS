@@ -60,23 +60,24 @@ compiled in from `PUBLIC_URL`.
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | The platform super admin, created on first start |
 | `MQTT_INTERNAL_SECRET`, `MQTT_PASSWORD`, `EMQX_API_SECRET` | Random secrets. Letters, digits and `. _ ~ + / = -` only |
 | `EMQX_DASHBOARD__DEFAULT_PASSWORD` | A random secret |
+| `EMQX_NODE_COOKIE` | A random secret |
 | `MQTT_PUBLIC_HOST` | The public MQTT host, e.g. `mqtt.vmaas.example.com` |
 | `PKI_EXTRA_HOSTS` | The same host as `MQTT_PUBLIC_HOST`, so it is in the broker certificate |
 | `RESEND_API_KEY` / `EMAIL_FROM` | A Resend key, and an address on a domain verified in Resend |
 | `STRIPE_*` | Live-mode key and price IDs. `STRIPE_WEBHOOK_SECRET` is the signing secret of the dashboard endpoint, not the Stripe CLI's |
 
-And add these, which the development file does not have:
+And add this one, which the development file does not have:
 
 | Variable | Value |
 | --- | --- |
 | `PUBLIC_URL` | `https://<web host>`. Compiled into the frontend image |
-| `EMQX_NODE_COOKIE` | A random secret |
 
 Remove `MQTT_URL`, `CA_CERT_PATH`, `CA_KEY_PATH` and `EMQX_API_URL`, or leave
 them: the production compose file sets them itself.
 
 `.env.backend.prod` is also passed to Compose as `--env-file`. That is where
-`PUBLIC_URL`, `PKI_EXTRA_HOSTS` and `EMQX_DASHBOARD__DEFAULT_PASSWORD` are read.
+`PUBLIC_URL`, `PKI_EXTRA_HOSTS`, `EMQX_DASHBOARD__DEFAULT_PASSWORD` and
+`EMQX_NODE_COOKIE` are read.
 
 ## 2. EMQX config
 

@@ -1,5 +1,6 @@
 # Doxygen configuration for the VMaaS firmware (Main-Controller, Motorcontrol,
-# shared/vmaas-protocol). Run `doxygen` from the repo root; output lands in
+# shared/vmaas-protocol, shared/vmaas-display, shared/vmaas-config). Run
+# `doxygen` from the repo root; output lands in
 # docs/api/html (gitignored). Only keys that differ from the defaults are set.
 
 PROJECT_NAME           = "VMaaS Firmware"
