@@ -25,9 +25,9 @@ namespace vmaas
     /// What print() does with text that does not fit on the row.
     enum class Overflow : uint8_t
     {
-        Truncate, /// Cut at the last column of the row.
-        Wrap,     /// Continue on row 1 from column 0; cut at the end of row 1.
-        Scroll    /// Marquee inside the window from the cursor column to column 15.
+        Truncate, ///< Cut at the last column of the row.
+        Wrap,     ///< Continue on row 1 from column 0; cut at the end of row 1.
+        Scroll    ///< Marquee inside the window from the cursor column to column 15.
     };
 
     /**
@@ -50,9 +50,9 @@ namespace vmaas
     class CharLcd
     {
     public:
-        static constexpr uint8_t COLS = 16;          /// Characters per row.
-        static constexpr uint8_t ROWS = 2;           /// Number of rows.
-        static constexpr size_t SCROLL_BUFFER = 64;  /// Longest text accepted by Overflow::Scroll.
+        static constexpr uint8_t COLS = 16;          ///< Characters per row.
+        static constexpr uint8_t ROWS = 2;           ///< Number of rows.
+        static constexpr size_t SCROLL_BUFFER = 64;  ///< Longest text accepted by Overflow::Scroll.
 
         virtual ~CharLcd() = default;
 

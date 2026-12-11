@@ -9,6 +9,12 @@ holds nothing but a struct. That is deliberate: the purchase flow and the
 simulator have to drive the same entry logic the board runs, and logic that
 can only be exercised on hardware cannot be trusted by either.
 
+The library also holds the other keypad-driven state machines Main-Controller
+runs, built the same way: `ServiceCode` (`service_code.h`) recognises the
+`*`-digits-`#` door code ahead of `SlotEntry`; `TextEntry` (`text_entry.h`) is
+the 16x2 character picker; `OnboardingFlow` (`onboarding_flow.h`) is the Wi-Fi
+and activation screen flow built on it. Their contracts are in their headers.
+
 ## The status lifecycle
 
 `Editing` is the resting state. `Confirmed`, `Cancelled` and `TimedOut` are
@@ -26,10 +32,10 @@ rather than a member of `SlotEntry`: by the time you could call a member, the
 buffer it would read is gone.
 
 A consequence worth knowing when driving a display: the caller must hold a
-result on screen itself. `Main-Controller/src/main.cpp` keeps it up for two
-seconds, because the next loop iteration is handed an empty `Editing` state
-roughly 50 ms later and would otherwise overwrite the confirmation before
-anyone could read it.
+result on screen itself. `Main-Controller/src/main.cpp` keeps it up for
+`timings.slot_entry_result_hold_ms` from config.json (2 s by default), because
+the next loop iteration is handed an empty `Editing` state roughly 50 ms later
+and would otherwise overwrite the confirmation before anyone could read it.
 
 ## The entry rules
 
@@ -65,7 +71,8 @@ while a finger rested on a key.
 ## Usage
 
 ```cpp
-vmaas::SlotEntry entry(vmaas::SLOT_ENTRY_MAX_DIGITS, Config::slot_entry_timeout_ms);
+vmaas::SlotEntry entry(vmaas::SLOT_ENTRY_MAX_DIGITS);
+entry.set_timeout_ms(cfg.slot_entry_timeout_ms);   // DeviceConfig, from config.json
 
 vmaas::KeyEvent ev;
 while (keypad.next_event(ev))
@@ -84,6 +91,10 @@ Run from this directory: `pio test -e native`
 | `test_editing` | Digits accumulate, `*` deletes, `*` on empty cancels, `#` confirms, the entry is empty again afterwards |
 | `test_timeout` | Empty buffers never time out, a partial entry is discarded once, each keypress restarts the window, zero disables it, `Released` is not activity |
 | `test_rules` | The three owner decisions above, including that a shifted buffer confirms as the number on screen |
+| `test_service_code` | Front-door service code recogniser |
+| `test_text_entry` | `TextEntry` characters, cursor and the picker row |
+| `test_text_mask` | `TextEntry` masking, the reveal key and empty fields |
+| `test_onboarding_flow` | The onboarding screen flow |
 
 `test_rules` is separate on purpose. If a future owner changes their mind
 about one of the three, exactly one folder changes and the settled behaviour

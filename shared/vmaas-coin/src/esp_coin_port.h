@@ -39,7 +39,7 @@ namespace vmaas
      * EspCoinPort instance rather than owned per-object. A second begin()
      * call for a different coin_pin silently retargets that shared state
      * without detaching the first pin's interrupt handler (it is never
-     * removed via gpio_isr_handler_add), so edges from both pins would be
+     * removed via gpio_isr_handler_remove), so edges from both pins would be
      * timestamped and read back through gpio_get_level() on whichever pin
      * begin() set last — a compiler-unenforced trap, not a runtime error.
      */

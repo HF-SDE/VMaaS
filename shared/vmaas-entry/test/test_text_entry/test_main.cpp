@@ -105,7 +105,7 @@ void test_cursor_can_go_back_and_insert_in_the_middle()
     type(e, "4");                  // cursor between a and c
     // Selection is still at 'c' (index 2) from the earlier "33"; one '1'
     // step back reaches 'b' (index 1). (Brief's original key sequence
-    // "115" has an extra '1' and lands on 'a' instead - see task-1-report.md.)
+    // "115" has an extra '1' and lands on 'a' instead.)
     TEST_ASSERT_EQUAL_STRING("abc", type(e, "15").text);
 }
 

@@ -43,8 +43,8 @@ namespace vmaas::events
          * @return The sequence number assigned, or 0 when the record was
          *         refused - or when it was written but its cursor could not
          *         be persisted, which is not a durable append even though the
-         *         line is on disk. See the comment at that return for why the
-         *         caller must treat it as a failure and log it.
+         *         line is on disk. The caller must treat 0 as a failure and
+         *         log it.
          */
         uint32_t append(const char* type, const char* payload, uint32_t uptime_ms, uint64_t wall_ms);
 
@@ -94,11 +94,11 @@ namespace vmaas::events
          * empty when none survive, since rename needs a source file), and
          * renames it over the records file.
          *
-         * @param kept_out When non-null, set to how many records survived.
-         * @return false when the temp path does not fit or the rename fails;
-         *         the original file is untouched either way.
+         * @return false when the temp path does not fit, an append into the
+         *         temp file fails, or the rename fails; the original file is
+         *         untouched either way.
          */
-        bool rewrite_keeping_after(uint32_t keep_after, uint32_t* kept_out);
+        bool rewrite_keeping_after(uint32_t keep_after);
 
         FilePort& fs_;
         const char* jsonl_;

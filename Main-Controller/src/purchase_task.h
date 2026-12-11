@@ -46,7 +46,7 @@ namespace purchase_task
      *
      * Safe from config_sync's task: guarded by the same lock as the prices.
      * The machine's own sales the baseline already counts are dropped from
-     * /storage/stock_sales.json (spec: slot stock).
+     * /storage/stock_sales.txt (spec: slot stock).
      */
     void set_stock(const vmaas::StockBaseline &baseline);
 

@@ -25,8 +25,8 @@ namespace vmaas
     class Pcf8574Lcd : public CharLcd
     {
     public:
-        static constexpr uint8_t ADDR_PCF8574 = 0x27;  /// PCF8574 with A0-A2 open.
-        static constexpr uint8_t ADDR_PCF8574A = 0x3F; /// PCF8574A with A0-A2 open.
+        static constexpr uint8_t ADDR_PCF8574 = 0x27;  ///< PCF8574 with A0-A2 open.
+        static constexpr uint8_t ADDR_PCF8574A = 0x3F; ///< PCF8574A with A0-A2 open.
 
         /**
          * @brief Bind the driver to a port. The port must outlive the driver.

@@ -20,9 +20,9 @@ namespace vmaas
     class GroveLcdRgb : public CharLcd
     {
     public:
-        static constexpr uint8_t LCD_ADDR = 0x3E;    /// AiP31068L LCD controller.
-        static constexpr uint8_t RGB_ADDR_V4 = 0x62; /// PCA9633 backlight (v4.0).
-        static constexpr uint8_t RGB_ADDR_V5 = 0x30; /// SGM31323 backlight (v5.0).
+        static constexpr uint8_t LCD_ADDR = 0x3E;    ///< AiP31068L LCD controller.
+        static constexpr uint8_t RGB_ADDR_V4 = 0x62; ///< PCA9633 backlight (v4.0).
+        static constexpr uint8_t RGB_ADDR_V5 = 0x30; ///< SGM31323 backlight (v5.0).
 
         /**
          * @brief Bind the driver to a port. The port must outlive the driver.

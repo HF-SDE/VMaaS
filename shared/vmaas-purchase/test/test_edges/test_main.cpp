@@ -259,9 +259,10 @@ void test_coin_first_then_a_dearer_slot_keeps_counting()
 }
 
 // A price of 0 means "not for sale" — prices::for_slot returns 0 for a slot
-// with no price, and Task 10 refuses the selection. The machine must not be
-// left holding a selection it can never dispense: slot_chosen rejects it
-// outright rather than parking in AwaitingPayment until the timeout.
+// with no price, and Main-Controller's purchase task refuses the selection.
+// The machine must not be left holding a selection it can never dispense:
+// slot_chosen rejects it outright rather than parking in AwaitingPayment
+// until the timeout.
 void test_slot_with_no_price_is_refused()
 {
     Purchase p(with_inhibit());

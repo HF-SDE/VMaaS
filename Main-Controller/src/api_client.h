@@ -3,16 +3,16 @@
  * @file api_client.h
  * @brief Authenticated HTTP to the platform, using the machine's certificate.
  *
- * The same client configuration activation builds for its unauthenticated
+ * The same client configuration device_api builds for its unauthenticated
  * POST, plus the client certificate and key from NVS. nginx verifies the
  * certificate on :8443 and passes X-Client-Verify to the backend, where
  * requireMachine turns it into a machine row - which is why nothing sent from
  * here needs to carry a machine, tenant or site id.
  *
- * Its own module rather than part of the event reporter because certificate
- * renewal and GET /device/configuration need exactly this and neither exists
- * yet. One handle is kept open across calls, so draining a backlog costs one
- * TLS handshake rather than one per event.
+ * Its own module rather than part of the event reporter, which is its only
+ * user: certificate renewal and GET /device/configuration, added later, go
+ * through device_api instead. One handle is kept open across calls, so
+ * draining a backlog costs one TLS handshake rather than one per event.
  */
 #include <cstddef>
 #include "esp_err.h"

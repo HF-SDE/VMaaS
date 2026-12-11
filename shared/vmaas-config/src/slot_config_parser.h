@@ -1,6 +1,6 @@
 #pragma once
 /**
- * @file config_parser.h
+ * @file slot_config_parser.h
  * @brief Parse and validate a Motorcontrol config.json text.
  */
 #include "slot_config.h"

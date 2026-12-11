@@ -30,7 +30,7 @@ namespace vmaas
     struct ConfigIssue
     {
         ConfigIssueKind kind; ///< What went wrong.
-        char field[34];       ///< Dotted path such as "slots[3].pin" or "timings.slot_entry_timeout_ms"; "" for file-level issues.
+        char field[34];       ///< Dotted path such as "slots[3].pins[1]" or "timings.slot_entry_timeout_ms"; "" for file-level issues.
     };
 
     /**

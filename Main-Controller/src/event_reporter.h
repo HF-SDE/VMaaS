@@ -9,9 +9,9 @@
  *
  * Appending needs no certificate, so an unactivated machine still records what
  * happened to it and sends it once it has an identity. The sender task, by
- * contrast, is not created at all until then: an idle task costs 8 KB of stack
- * for work it cannot do. See broker_client::start() for the same pattern and
- * the same reasoning.
+ * contrast, is not created at all until then: an idle task costs
+ * Config::reporter_task_stack bytes of stack for work it cannot do. See
+ * broker_client::start() for the same pattern and the same reasoning.
  */
 #include <cstddef>
 #include "esp_err.h"

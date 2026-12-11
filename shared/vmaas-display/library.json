@@ -5,5 +5,5 @@
   "keywords": ["lcd", "i2c", "grove", "pcf8574", "hd44780", "vmaas"],
   "frameworks": "*",
   "platforms": "*",
-  "headers": ["char_lcd.h", "grove_lcd_rgb.h", "pcf8574_lcd.h", "lcd_detect.h", "lcd_port.h", "lcd_error.h", "esp_i2c_port.h"]
+  "headers": ["char_lcd.h", "grove_lcd_rgb.h", "pcf8574_lcd.h", "lcd_detect.h", "lcd_port.h", "lcd_error.h", "esp_i2c_port.h", "delay_ticks.h"]
 }

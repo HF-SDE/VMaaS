@@ -37,7 +37,7 @@ namespace
      * @brief Guards base_url and every PEM buffer above, created by begin().
      *
      * post_json() and post_json_mtls() can now genuinely run from two tasks
-     * at once - Task 10 puts outbox draining on its own FreeRTOS task so a
+     * at once - purchase_task puts outbox draining on its own FreeRTOS task so a
      * slow POST cannot stall the main loop, and activation can still be in
      * flight from the onboarding task. Without this lock, two concurrent
      * calls would both write cert_pem/key_pem/api_ca_pem and race the

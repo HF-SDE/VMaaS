@@ -6,7 +6,8 @@
  * The keypad has no driver chip: 12 switches share 7 lines, each switch
  * joining one row to one column. tick() drives each row low in turn and
  * samples the columns, then debounces in the time domain against the caller's
- * clock. Because now_ms is a parameter rather than a call into FreeRTOS.
+ * clock. now_ms is a parameter rather than a call into FreeRTOS, so the whole
+ * driver runs in host tests against a fake clock.
  *
  * tick() never blocks and never sleeps: one call is one scan pass. On the
  * board a dedicated task calls it every KEYPAD_DEFAULT_SCAN_MS.

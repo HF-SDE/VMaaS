@@ -8,6 +8,7 @@
 #ifdef ESP_PLATFORM
 
 #include <functional>
+#include <utility>
 #include "driver/uart.h"
 #include "freertos/FreeRTOS.h"
 #include "frame_codec.h"

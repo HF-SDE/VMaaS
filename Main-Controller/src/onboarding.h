@@ -15,7 +15,7 @@ namespace onboarding
 {
     /**
      * @brief Run the onboarding flow to completion.
-     * @param cfg Device configuration; only name is used.
+     * @param cfg Device configuration; name, machine_id and api_base_url are used.
      * @param lcd Display. Must already be begun.
      * @param backlight_ok false when the RGB probe failed; colour calls are skipped.
      */

@@ -2,9 +2,9 @@
  * @file purchase.cpp
  * @brief The state machine. See purchase.h for the contract.
  *
- * run_slot and settle_sale are one-shot: they are set by the transition that
- * earns them and cleared by out(), so a caller that asks twice does not run
- * the motor twice or book the sale twice.
+ * run_slot, settle_sale and stop_motor are one-shot: they are set by the
+ * transition that earns them and cleared by out(), so a caller that asks
+ * twice does not run the motor, book the sale or stop the motor twice.
  */
 #include "purchase.h"
 
@@ -33,7 +33,7 @@ namespace vmaas
         o.inhibit_coins = !(state_ == PurchaseState::AwaitingPayment && o.missing_minor > 0);
 
         // One-shot: run the motor once, book the sale once, stop the motor once.
-        // Cleared here so a caller that asks twice cannot do either twice.
+        // Cleared here so a caller that asks twice cannot do any of them twice.
         run_slot_ = false;
         settle_sale_ = false;
         stop_motor_ = false;

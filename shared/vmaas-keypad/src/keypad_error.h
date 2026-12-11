@@ -13,10 +13,10 @@ namespace vmaas
     /// Result of a Keypad call. None means success.
     enum class KeypadError : uint8_t
     {
-        None = 0,        /// Success.
-        BadPinConfig,    /// Negative pin, duplicate pin, or wrong row/column count.
-        GpioInitFailed,  /// The port could not configure the pins.
-        PortUnavailable, /// begin() has not been called, or it failed.
+        None = 0,        ///< Success.
+        BadPinConfig,    ///< Negative pin, duplicate pin, or wrong row/column count.
+        GpioInitFailed,  ///< The port could not configure the pins.
+        PortUnavailable, ///< begin() has not been called, or it failed.
     };
 
     /**

@@ -16,10 +16,10 @@ namespace vmaas
     /// Where an entry stands.
     enum class EntryStatus : uint8_t
     {
-        Editing = 0, /// Buffer may be empty or partial; nothing decided.
-        Confirmed,   /// User pressed '#' on a non-empty buffer.
-        Cancelled,   /// User backed out of an empty buffer.
-        TimedOut,    /// No key for the timeout window; buffer was discarded.
+        Editing = 0, ///< Buffer may be empty or partial; nothing decided.
+        Confirmed,   ///< User pressed '#' on a non-empty buffer.
+        Cancelled,   ///< User backed out of an empty buffer.
+        TimedOut,    ///< No key for the timeout window; buffer was discarded.
     };
 
     /// Maximum digits an entry can hold.
@@ -30,8 +30,8 @@ namespace vmaas
     /// A snapshot of an entry: what is typed, and what just happened.
     struct EntryState
     {
-        char buffer[SLOT_ENTRY_MAX_DIGITS + 1]; /// NUL-terminated digits.
-        EntryStatus status;                     /// What just happened.
+        char buffer[SLOT_ENTRY_MAX_DIGITS + 1]; ///< NUL-terminated digits.
+        EntryStatus status;                     ///< What just happened.
     };
 
     /**

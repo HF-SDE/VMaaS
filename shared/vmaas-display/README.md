@@ -132,7 +132,7 @@ while (true) {
 
 ### Rules
 
-- Only the cell's a text covers are written. Update a field with
+- Only the cells a text covers are written. Update a field with
   `print_at(col, row, text)`; use `clear_row(row)` to blank a row without
   flicker on the other one.
 - Printing onto a scrolling row replaces the marquee: the marquee is stopped,
@@ -141,7 +141,7 @@ while (true) {
   before the first byte of new text. To stop a marquee without writing, use
   `stop_scroll(row)`, `clear_row(row)` or `clear()`.
 - The library never logs. Check the returned `LcdError` and use `to_string()`.
-- After `begin()` and `ready()` tells whether text works even when the return value reports a backlight problem (`RgbChipNotFound` or `I2cWrite`).
+- After `begin()`, `ready()` tells whether text works even when the return value reports a backlight problem (`RgbChipNotFound` or `I2cWrite`).
 - `begin()` is per backend (`Pcf8574Lcd::begin()` takes the address); everything else is on `CharLcd`.
 
 ## Tests
@@ -166,5 +166,6 @@ unchanged against it.
 | `test_cursor_rgb` | DDRAM addressing, `clear()`, `clear_row()`, `display()`, colour registers per chip, validation and I2C errors | 11 |
 | `test_print`      | Truncate and Wrap column math, cursor tracking, `print_at()`, validation before any write | 15 |
 | `test_scroll`     | Marquee window, padding and wrap-around, `tick()` timing and uint32 wrap, independent rows, printing onto a scrolling row (release + blank), `stop_scroll()` | 21 |
+| `test_delay_ticks` | `delay_ticks()`: a delay never comes up short (round up, plus one tick), exact multiples, 1 ms tick, zero stays zero | 6 |
 
 Run one suite with `pio test -e native -f test_scroll`.

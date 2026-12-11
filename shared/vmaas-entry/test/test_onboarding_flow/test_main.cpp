@@ -557,7 +557,7 @@ void test_an_unreachable_api_keeps_the_code_for_the_retry()
     TEST_ASSERT_EQUAL_STRING("Cannot reach API", bad.row0);
     TEST_ASSERT_EQUAL_STRING("5=retry", bad.row1);
 
-    // Nothing was wrong with the code, so 5 sends the same twelve characters
+    // Nothing was wrong with the code, so 5 sends the same eight digits
     // again rather than making the technician retype them.
     const FlowState again = f.handle(press('5'));
     TEST_ASSERT_EQUAL(OnboardingScreen::Activating, again.screen);

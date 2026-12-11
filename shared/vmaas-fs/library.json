@@ -1,7 +1,7 @@
 {
   "name": "vmaas-fs",
   "version": "0.1.0",
-  "description": "LittleFS mount and whole-file text reading for VMaaS controllers",
+  "description": "LittleFS mount, whole-file text reading and atomic whole-file writing, plus the LittleFsPort event-journal FilePort, for VMaaS controllers",
   "keywords": ["littlefs", "filesystem", "vmaas"],
   "frameworks": "espidf",
   "platforms": "espressif32",

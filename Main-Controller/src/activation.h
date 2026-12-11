@@ -181,7 +181,7 @@ namespace activation
     /**
      * @brief Read the stored device certificate, private key or broker CA.
      *
-     * Subsystem B needs all three to open an mTLS connection to the broker.
+     * broker_client needs all three to open an mTLS connection to the broker.
      *
      * @param out     Receives a NUL-terminated PEM.
      * @param out_len Size of out.

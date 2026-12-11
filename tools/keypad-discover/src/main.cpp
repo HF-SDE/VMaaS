@@ -1,5 +1,5 @@
 /**
- * @file keypad_discover_main.cpp
+ * @file main.cpp
  * @brief Bench firmware that finds the keypad's row/column mapping.
  *
  * SparkFun changed the COM-14662 pinout between revisions, so which of the
@@ -77,7 +77,8 @@ namespace
 extern "C" void app_main()
 {
     idle_all();
-    // The tool waits for this line before prompting, so a half-booted board
+    // tools/keypad_discover.py waits for this line before prompting, so it
+    // never asks for a key while the board is still booting.
     printf("READY\n");
     fflush(stdout);
 

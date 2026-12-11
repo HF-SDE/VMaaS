@@ -4,7 +4,7 @@
  *
  * The machine is deliberately choose-then-pay: it has to know the price
  * before any money is in the box, which is what lets it inhibit the coin slot
- * when the credit is enough. See spec section 6.
+ * when the credit is enough.
  */
 #include <unity.h>
 #include "purchase.h"

@@ -11,9 +11,9 @@ namespace vmaas
     /// Which display answered.
     enum class LcdKind : uint8_t
     {
-        None,    /// Nothing at any known address.
-        Grove,   /// Grove-LCD RGB Backlight; drive with GroveLcdRgb.
-        Pcf8574, /// 1602A behind a PCF8574 backpack; drive with Pcf8574Lcd.
+        None,    ///< Nothing at any known address.
+        Grove,   ///< Grove-LCD RGB Backlight; drive with GroveLcdRgb.
+        Pcf8574, ///< 1602A behind a PCF8574 backpack; drive with Pcf8574Lcd.
     };
 
     /// Result of detect_lcd().

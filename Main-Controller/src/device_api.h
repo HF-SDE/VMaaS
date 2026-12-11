@@ -16,7 +16,7 @@
  * the shared PEM/url buffers unlocked if made before begin() has run. After
  * that, post_json(), post_json_mtls(), get_mtls() and drain_outbox_once() are
  * all safe to
- * call from different tasks: Task 10 gives outbox draining its own FreeRTOS
+ * call from different tasks: purchase_task gives outbox draining its own FreeRTOS
  * task precisely so a slow HTTPS POST cannot stall the main loop mid-payment,
  * which means a second caller can genuinely be in flight here at the same
  * time (e.g. activation running from the onboarding task). The lock is held
