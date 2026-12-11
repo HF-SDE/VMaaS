@@ -23,8 +23,8 @@ export function NewSiteDialog() {
         <DialogHeader>
           <DialogTitle>Create Site</DialogTitle>
           <DialogDescription>
-            Start with the site&apos;s name — contact details and the address are
-            optional and can be added later.
+            Start with the site&apos;s name — contact details and the address
+            are optional and can be added later.
           </DialogDescription>
         </DialogHeader>
         <CreateSiteForm triggerCloseDialog={() => setOpen(false)} />

@@ -50,12 +50,17 @@ async function MachineLayoutLoader({
   const initialSlots: EditorSlot[] = machine.slots.map((slot) => ({
     key: slot.id,
     ...slot,
-    pins: slot.pins.map((pin) => ({ number: pin.number, description: pin.description ?? undefined })),
+    pins: slot.pins.map((pin) => ({
+      number: pin.number,
+      description: pin.description ?? undefined,
+    })),
   }))
 
   // A machine already given to a tenant belongs back on its own detail page,
   // not the unclaimed list this editor used to be reached from exclusively.
-  const backHref = machine.tenantId ? `/machines/${machine.id}` : "/create-machine"
+  const backHref = machine.tenantId
+    ? `/machines/${machine.id}`
+    : "/create-machine"
   const backLabel = machine.tenantId ? "Back to machine" : "Back to machines"
 
   return (

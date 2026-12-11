@@ -45,7 +45,7 @@ export function saveLayoutErrorMessage(status: number): string {
 export function publishErrorMessage(status: number): string {
   switch (status) {
     case 422:
-      return "Every slot needs at least one motor pin before the wiring can be published. Select a slot above — the ones missing pins show a red \"Not wired\" note."
+      return 'Every slot needs at least one motor pin before the wiring can be published. Select a slot above — the ones missing pins show a red "Not wired" note.'
     case 404:
       return "The machine or that version no longer exists."
     case 403:

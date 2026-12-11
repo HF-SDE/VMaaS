@@ -132,8 +132,7 @@ interface DataTableProps<TData extends RowData> {
    *  build column visibility toggles, bulk actions, etc.
    *  Can also be a plain ReactNode if you don't need table access. */
   toolbar?:
-    | React.ReactNode
-    | ((table: DataTableInstance<TData>) => React.ReactNode)
+    React.ReactNode | ((table: DataTableInstance<TData>) => React.ReactNode)
 }
 
 // ---------------------------------------------------------------------------
@@ -322,7 +321,10 @@ export function DataTable<TData extends RowData>({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center">
+                <TableCell
+                  colSpan={columns.length}
+                  className="h-24 text-center"
+                >
                   <Spinner className="mx-auto size-5" />
                 </TableCell>
               </TableRow>
@@ -343,7 +345,10 @@ export function DataTable<TData extends RowData>({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center">
+                <TableCell
+                  colSpan={columns.length}
+                  className="h-24 text-center"
+                >
                   No results.
                 </TableCell>
               </TableRow>

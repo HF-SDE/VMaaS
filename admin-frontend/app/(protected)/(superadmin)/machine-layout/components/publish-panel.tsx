@@ -7,7 +7,10 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { fetchData } from "@/lib/data/data-fetch"
 
-import { configurationHistoryErrorMessage, publishErrorMessage } from "../messages"
+import {
+  configurationHistoryErrorMessage,
+  publishErrorMessage,
+} from "../messages"
 
 interface ConfigurationVersion {
   version: number
@@ -69,7 +72,11 @@ interface PublishPanelProps {
  * wrong product to someone who has already paid, so the wiring gets a review
  * step, and the history stays one row per deliberate change.
  */
-export function PublishPanel({ machineId, layoutIsDirty, savedRevision }: PublishPanelProps) {
+export function PublishPanel({
+  machineId,
+  layoutIsDirty,
+  savedRevision,
+}: PublishPanelProps) {
   const [versions, setVersions] = useState<ConfigurationVersion[]>([])
   const [drift, setDrift] = useState<ConfigurationDrift | null>(null)
   const [historyError, setHistoryError] = useState<number | null>(null)
@@ -113,11 +120,13 @@ export function PublishPanel({ machineId, layoutIsDirty, savedRevision }: Publis
 
     if (result.commandId) {
       toast.success(`Published version ${result.version}`, {
-        description: "Stored as the new version, and a command was published on the machine's MQTT topic. The device doesn't yet fetch or apply it.",
+        description:
+          "Stored as the new version, and a command was published on the machine's MQTT topic. The device doesn't yet fetch or apply it.",
       })
     } else {
       toast.success(`Version ${result.version} stored`, {
-        description: "This machine has no tenant yet, so nothing was sent. The wiring is saved as this version; delivering it to the machine needs a device-side fetch that isn't built yet.",
+        description:
+          "This machine has no tenant yet, so nothing was sent. The wiring is saved as this version; delivering it to the machine needs a device-side fetch that isn't built yet.",
       })
     }
 
@@ -138,7 +147,11 @@ export function PublishPanel({ machineId, layoutIsDirty, savedRevision }: Publis
           </p>
         </div>
         <Button onClick={() => publish()} disabled={busy || layoutIsDirty}>
-          {busy ? <Loader2 className="animate-spin" /> : <Upload className="h-4 w-4" />}
+          {busy ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <Upload className="h-4 w-4" />
+          )}
           Publish
         </Button>
       </div>
@@ -170,7 +183,10 @@ export function PublishPanel({ machineId, layoutIsDirty, savedRevision }: Publis
       ) : (
         <ul className="divide-y text-sm">
           {versions.map((entry, index) => (
-            <li key={entry.version} className="flex items-center justify-between py-2">
+            <li
+              key={entry.version}
+              className="flex items-center justify-between py-2"
+            >
               <span>
                 v{entry.version}
                 <span className="ml-2 text-muted-foreground">

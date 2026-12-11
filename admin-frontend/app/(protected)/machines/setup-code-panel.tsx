@@ -105,16 +105,26 @@ export function SetupCodePanel({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Type this on the machine&apos;s keypad. It is shown once — close this and
-        the only way back is a new code.
+        Type this on the machine&apos;s keypad. It is shown once — close this
+        and the only way back is a new code.
       </p>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={renew} disabled={renewing}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={renew}
+          disabled={renewing}
+        >
           {renewing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
           New code
         </Button>
-        <Button type="button" variant="outline" onClick={copy} disabled={expired}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={copy}
+          disabled={expired}
+        >
           {copied ? <Check /> : <Copy />}
           {copied ? "Copied" : "Copy"}
         </Button>

@@ -230,7 +230,10 @@ export function SlotGridEditor({
               orientation="vertical"
               count={rows}
               highlighted={
-                highlightedRect && [highlightedRect.beginY, highlightedRect.endY]
+                highlightedRect && [
+                  highlightedRect.beginY,
+                  highlightedRect.endY,
+                ]
               }
             />
             <SlotGrid
@@ -258,7 +261,10 @@ export function SlotGridEditor({
               orientation="horizontal"
               count={columns}
               highlighted={
-                highlightedRect && [highlightedRect.beginX, highlightedRect.endX]
+                highlightedRect && [
+                  highlightedRect.beginX,
+                  highlightedRect.endX,
+                ]
               }
             />
             <div />

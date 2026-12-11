@@ -18,9 +18,7 @@ const DEFAULT_TARGET = "/"
  *   - it must not contain a backslash, which some browsers normalise to "/";
  *   - anything else falls back to the dashboard.
  */
-export function safeRedirectTarget(
-  value: string | null | undefined
-): string {
+export function safeRedirectTarget(value: string | null | undefined): string {
   if (!value) return DEFAULT_TARGET
   if (!value.startsWith("/")) return DEFAULT_TARGET
   if (value.startsWith("//")) return DEFAULT_TARGET

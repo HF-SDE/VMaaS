@@ -1,41 +1,40 @@
-"use client";
+"use client"
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
-import { CheckCircle2, Loader2 } from "lucide-react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+} from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { authClient } from "@/lib/auth-client"
+import { CheckCircle2, Loader2 } from "lucide-react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { Suspense, useState } from "react"
 
 function ResetPasswordForm() {
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const searchParams = useSearchParams()
+  const token = searchParams.get("token")
 
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
 
   if (!token) {
     return (
-      <Card className="max-w-md w-full">
+      <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-lg md:text-xl text-destructive">
+          <CardTitle className="text-lg text-destructive md:text-xl">
             Invalid link
           </CardTitle>
           <CardDescription>
-            This link is invalid or has expired. Request a new reset
-            link.
+            This link is invalid or has expired. Request a new reset link.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -47,20 +46,18 @@ function ResetPasswordForm() {
           </Link>
         </CardContent>
       </Card>
-    );
+    )
   }
 
   if (done) {
     return (
-      <Card className="max-w-md w-full">
+      <Card className="w-full max-w-md">
         <CardHeader className="items-center text-center">
           <CheckCircle2 className="mb-2 h-10 w-10 text-green-500" />
-          <CardTitle className="text-lg md:text-xl">
-            Password updated
-          </CardTitle>
+          <CardTitle className="text-lg md:text-xl">Password updated</CardTitle>
           <CardDescription>
-            Your password has been changed. You can now sign in with your
-            new password.
+            Your password has been changed. You can now sign in with your new
+            password.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-center">
@@ -69,45 +66,45 @@ function ResetPasswordForm() {
           </Button>
         </CardContent>
       </Card>
-    );
+    )
   }
 
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
+    e.preventDefault()
+    setError(null)
 
     if (newPassword !== confirmPassword) {
-      setError("The passwords do not match.");
-      return;
+      setError("The passwords do not match.")
+      return
     }
 
     if (newPassword.length < 8) {
-      setError("The password must be at least 8 characters.");
-      return;
+      setError("The password must be at least 8 characters.")
+      return
     }
 
-    setLoading(true);
+    setLoading(true)
 
     const { error } = await authClient.resetPassword({
       newPassword,
       token: token!,
-    });
+    })
 
-    setLoading(false);
+    setLoading(false)
 
     if (error) {
       if (error.status === 400 || error.status === 422) {
-        setError("The link has expired or is invalid. Request a new link.");
+        setError("The link has expired or is invalid. Request a new link.")
       } else {
-        setError(error.message ?? "Something went wrong. Please try again.");
+        setError(error.message ?? "Something went wrong. Please try again.")
       }
     } else {
-      setDone(true);
+      setDone(true)
     }
   }
 
   return (
-    <Card className="max-w-md w-full">
+    <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle className="text-lg md:text-xl">
           Choose a new password
@@ -155,7 +152,7 @@ function ResetPasswordForm() {
         </form>
       </CardContent>
     </Card>
-  );
+  )
 }
 
 export default function ResetPasswordPage() {
@@ -165,5 +162,5 @@ export default function ResetPasswordPage() {
         <ResetPasswordForm />
       </Suspense>
     </div>
-  );
+  )
 }

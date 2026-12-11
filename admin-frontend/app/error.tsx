@@ -45,8 +45,8 @@ export default function ErrorBoundary({
           </EmptyMedia>
           <EmptyTitle>Something went wrong</EmptyTitle>
           <EmptyDescription>
-            We could not load this page. The service may be briefly unavailable —
-            trying again often resolves it.
+            We could not load this page. The service may be briefly unavailable
+            — trying again often resolves it.
           </EmptyDescription>
         </EmptyHeader>
 
@@ -64,7 +64,7 @@ export default function ErrorBoundary({
           {/* The digest is the only handle on the server-side log for this
               throw, so it has to be visible for a user to be able to report it. */}
           {error.digest ? (
-            <p className="text-muted-foreground mt-4 font-mono text-xs">
+            <p className="mt-4 font-mono text-xs text-muted-foreground">
               Reference: {error.digest}
             </p>
           ) : null}

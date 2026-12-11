@@ -10,7 +10,18 @@ const layout: Layout = {
   rows: 1,
   stepsPerVend: 3200,
   slots: [
-    { key: "a", id: "a", slotNumber: 1, beginX: 0, endX: 0, beginY: 0, endY: 0, quantity: 0, capacity: 10, pins: [{ number: 18 }] },
+    {
+      key: "a",
+      id: "a",
+      slotNumber: 1,
+      beginX: 0,
+      endX: 0,
+      beginY: 0,
+      endY: 0,
+      quantity: 0,
+      capacity: 10,
+      pins: [{ number: 18 }],
+    },
   ],
 }
 

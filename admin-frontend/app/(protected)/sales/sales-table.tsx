@@ -300,7 +300,12 @@ export function SalesDataTable({ sales }: { sales: SalesResponse[] }) {
       <DateRangePicker value={dateRange} onChange={setDateRange} />
 
       {hasFilters && (
-        <Button variant="ghost" size="sm" className="h-8" onClick={resetFilters}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8"
+          onClick={resetFilters}
+        >
           Reset
           <X className="ml-1 h-4 w-4" />
         </Button>

@@ -1,5 +1,10 @@
 import { Badge } from "@/components/ui/badge"
-import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item"
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+} from "@/components/ui/item"
 
 /** Formats an expiry for display, tolerating a malformed date rather than
  *  throwing inside a render. */

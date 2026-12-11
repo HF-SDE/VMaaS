@@ -38,7 +38,9 @@ export default function ForbiddenPage({
           {/* Reads searchParams, so only the wording streams in — keeping the
               await out here would make the whole page dynamic. */}
           <Suspense
-            fallback={<EmptyDescription>{FORBIDDEN_FALLBACK_REASON}</EmptyDescription>}
+            fallback={
+              <EmptyDescription>{FORBIDDEN_FALLBACK_REASON}</EmptyDescription>
+            }
           >
             <ForbiddenReason searchParams={searchParams} />
           </Suspense>
@@ -59,5 +61,7 @@ async function ForbiddenReason({
 }) {
   const params = await searchParams
 
-  return <EmptyDescription>{readForbiddenReason(params["reason"])}</EmptyDescription>
+  return (
+    <EmptyDescription>{readForbiddenReason(params["reason"])}</EmptyDescription>
+  )
 }

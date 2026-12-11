@@ -155,7 +155,11 @@ export function InviteClient({
         <Row label="Organization" value={invite.tenantName} />
         <Row
           label="Role"
-          value={<Badge variant="secondary" className="capitalize">{invite.roleName}</Badge>}
+          value={
+            <Badge variant="secondary" className="capitalize">
+              {invite.roleName}
+            </Badge>
+          }
         />
         <Row label="Invited address" value={invite.email} />
         <Row label="Expires" value={formatExpiry(invite.expiresAt)} />

@@ -60,7 +60,9 @@ function SlotActionsCell({ slot }: { slot: SlotListItem }) {
             {slot.product && (
               <DropdownMenuItem
                 render={
-                  <Link href={`/products/${slot.product.id}`}>View product</Link>
+                  <Link href={`/products/${slot.product.id}`}>
+                    View product
+                  </Link>
                 }
               />
             )}
