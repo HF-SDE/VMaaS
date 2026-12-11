@@ -1,4 +1,4 @@
-import type { Session, SessionSubscription } from "./session-fetch"
+import type { Session, SessionSubscription } from "./session"
 
 /**
  * Where a user stands in onboarding, decided in one place.

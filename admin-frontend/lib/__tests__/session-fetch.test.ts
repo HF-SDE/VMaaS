@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { fetchSession } from "@/lib/session-fetch"
+import { fetchSession } from "@/lib/session"
 
 const payload = {
   user: { id: "u1", name: "Kenni", email: "k@example.com" },

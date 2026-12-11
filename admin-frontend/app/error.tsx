@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/empty"
 
 /**
- * The boundary the server-side gates throw into. `lib/session-fetch.ts` and the
+ * The boundary the server-side gates throw into. `lib/session.ts` and the
  * `lib/data/*` readers deliberately throw on a backend failure rather than
  * reporting "signed out", which only works if something catches the throw —
  * without this file it unwinds past the root and takes the whole page down.

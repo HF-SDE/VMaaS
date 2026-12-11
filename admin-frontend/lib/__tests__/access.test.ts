@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { ACCESS_REDIRECTS, resolveUserAccess } from "@/lib/access"
-import type { Session, SubscriptionStatus } from "@/lib/session-fetch"
+import type { Session } from "@/lib/session"
+import type { SubscriptionStatus } from "@vmaas/shared/types"
 
 function session(overrides: Partial<Session> = {}): Session {
   return {
