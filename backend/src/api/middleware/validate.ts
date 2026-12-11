@@ -1,4 +1,3 @@
-import { APIError } from "better-auth";
 import type { NextFunction, Request, Response } from "express";
 import { type ZodType, z } from "zod/v4";
 
@@ -21,20 +20,28 @@ export function validate<T extends ZodType>(schema: T) {
       return;
     }
 
-    const parsed = result.data as { body?: unknown; query?: unknown; params?: unknown };
-    if (parsed.body !== undefined) req.body = parsed.body;
-    // Express 5 defines `query` as a getter-only accessor on the request
-    // prototype, so assigning to it throws. Defining an own data property
-    // shadows the accessor, which is what leaves the coerced query in place.
-    if (parsed.query !== undefined)
-      Object.defineProperty(req, "query", {
-        value: parsed.query,
-        writable: true,
-        configurable: true,
-        enumerable: true,
-      });
-    if (parsed.params !== undefined) req.params = parsed.params as typeof req.params;
+    applyParsedRequest(req, result.data);
 
     next();
   };
+}
+
+/**
+ * Writes a successful parse of `{ body?, query?, params? }` back onto the
+ * request. Shared by `validate` and `validateDetailed`.
+ */
+export function applyParsedRequest(req: Request, data: unknown): void {
+  const parsed = data as { body?: unknown; query?: unknown; params?: unknown };
+  if (parsed.body !== undefined) req.body = parsed.body;
+  // Express 5 defines `query` as a getter-only accessor on the request
+  // prototype, so assigning to it throws. Defining an own data property
+  // shadows the accessor, which is what leaves the coerced query in place.
+  if (parsed.query !== undefined)
+    Object.defineProperty(req, "query", {
+      value: parsed.query,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+  if (parsed.params !== undefined) req.params = parsed.params as typeof req.params;
 }

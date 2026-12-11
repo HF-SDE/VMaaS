@@ -1,6 +1,0 @@
-node_modules
-.env
-.env.*
-./src/tests/**
-nodemon.json
-generated

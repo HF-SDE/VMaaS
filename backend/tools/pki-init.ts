@@ -49,8 +49,9 @@ const EMQX_UID = Number(process.env.EMQX_UID ?? 1000);
  * why this is an environment variable and not a line in the list below.
  *
  * Changing it does NOT reissue a certificate that already exists: delete
- * /pki/nginx.crt and /pki/nginx.key (never ca.crt - that would invalidate
- * every certificate already issued to a machine) and let pki-init run again.
+ * /pki/nginx.crt and /pki/emqx.crt (their .key files are rewritten with them;
+ * never ca.crt - that would invalidate every certificate already issued to a
+ * machine) and let pki-init run again.
  */
 const EXTRA_HOSTS = (process.env.PKI_EXTRA_HOSTS ?? "")
   .split(",")

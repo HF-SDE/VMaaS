@@ -71,7 +71,7 @@ export const publishConfigurationSchema = z.object({
  *
  * `days` is the KPI window and is optional — the service defaults it to 30 and
  * clamps what it gets, so a hand-edited `days=99999` still answers a window
- * rather than a 400. Coerced only here, like the paging schemas above.
+ * rather than a 400. Coerced only here, like the paging schemas below.
  */
 export const getMachineSchema = z.object({
   params: machineIdParamsSchema.shape.params,

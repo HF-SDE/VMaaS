@@ -17,7 +17,6 @@ const TENANT = "11111111-1111-4111-8111-111111111111";
 const SITE = "22222222-2222-4222-8222-222222222222";
 const MACHINE = "33333333-3333-4333-8333-333333333333";
 const OTHER_TENANT = "99999999-9999-4999-8999-999999999999";
-const OTHER_CERT_ID = "cert-belonging-to-someone-else";
 
 const machine = { id: MACHINE, tenantId: TENANT, siteId: SITE, certificateId: "cert-1" };
 

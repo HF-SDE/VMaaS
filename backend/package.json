@@ -31,7 +31,6 @@
     "@sentry/profiling-node": "^11.0.0",
     "@vmaas/shared": "file:../shared",
     "better-auth": "^1.7.3",
-    "body-parser": "^2.3.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
@@ -46,7 +45,6 @@
     "ws": "^8.21.3"
   },
   "devDependencies": {
-    "@better-auth/cli": "^1.4.22",
     "@faker-js/faker": "^10.6.0",
     "@testcontainers/postgresql": "^12.2.0",
     "@types/cors": "^2.8.19",

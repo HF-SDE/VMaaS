@@ -1,14 +1,14 @@
 import { auth } from "@/lib/auth";
 import { config } from "@/lib/config";
 import { isTenantMember } from "@/lib/rbac";
-import { broadcast, connectionCount, register, send, unregister } from "@/lib/ws/registry";
+import { broadcast, register, send, unregister } from "@/lib/ws/registry";
 
 import { fromNodeHeaders } from "better-auth/node";
 import type { IncomingMessage, Server } from "http";
 import type { Duplex } from "stream";
 import { type WebSocket, WebSocketServer } from "ws";
 
-export { broadcast, connectionCount };
+export { broadcast };
 
 const PATH = "/api/ws";
 

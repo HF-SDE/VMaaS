@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
  *
  * A future edit that drops either half on :80 — the header-blanking or the
  * 404 — reopens mTLS bypass over plain HTTP, even though nothing on :8443
- * changed. See task-13-report.md for how this was found and fixed.
+ * changed.
  *
  * The certificate proves which machine; this decides whether it may act.
  */

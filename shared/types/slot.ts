@@ -1,13 +1,3 @@
-/**
- * What `GET /api/slots` takes.
- *
- * `machineId` is required: a slot only means anything next to the machine it is
- * cut into, so there is no tenant-wide list of slots to answer.
- */
-export interface GetSlotsParams {
-  machineId: string;
-}
-
 /** The product in a slot, as every slot read includes it — enough to name it and
  *  link to it. The price is deliberately absent: the slot carries its own. */
 export interface SlotProduct {
