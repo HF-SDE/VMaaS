@@ -18,8 +18,17 @@ import { isCommandOpen } from "./device.service";
 /** Every alert this module raises starts with this, which is how it finds them again to resolve. */
 export const CONFIGURATION_ALERT_PREFIX = "Configuration update did not reach the machine";
 
-/** How long an online machine has to answer a price change before it is an alert. */
-export const PRICE_RESULT_TIMEOUT_MS = 60_000;
+/**
+ * How long an online machine has to answer a price change before it is an alert.
+ *
+ * Every configuration carries the wiring table, and the machine only applies it
+ * once it is idle: the firmware waits up to 120 s for a purchase in progress to
+ * finish before it answers (Main-Controller config.h `wiring_result_timeout_ms`).
+ * This must outlast that, with room for the configuration fetch, or a machine
+ * that is busy selling reads as one that never got the change. The admin's
+ * toast waits as long (PRICE_SYNC_TIMEOUT_MS in admin-frontend/lib/price-sync.ts).
+ */
+export const PRICE_RESULT_TIMEOUT_MS = 180_000;
 
 export type Broadcast = (tenantId: string, message: WsServerMessage) => void;
 
@@ -85,7 +94,12 @@ export async function reportConfigurationResultService(
  * In-process timer: a backend restart inside the window drops the check. The
  * command itself is unaffected and the machine still answers it.
  */
-export function watchPriceCommand(db: ConfigurationSyncDb, broadcast: Broadcast, input: { tenantId: string; machineId: string; commandId: string }, timeoutMs: number = PRICE_RESULT_TIMEOUT_MS): void {
+export function watchPriceCommand(
+  db: ConfigurationSyncDb,
+  broadcast: Broadcast,
+  input: { tenantId: string; machineId: string; commandId: string },
+  timeoutMs: number = PRICE_RESULT_TIMEOUT_MS,
+): void {
   const timer = setTimeout(async () => {
     try {
       const command = (await db.machineCommand.findFirst({
@@ -116,7 +130,12 @@ export function watchPriceCommand(db: ConfigurationSyncDb, broadcast: Broadcast,
 }
 
 /** watchPriceCommand() for every outcome that was sent to an online machine. */
-export function watchSentPriceCommands(db: ConfigurationSyncDb, broadcast: Broadcast, tenantId: string, outcomes: PricePublishOutcome[]): void {
+export function watchSentPriceCommands(
+  db: ConfigurationSyncDb,
+  broadcast: Broadcast,
+  tenantId: string,
+  outcomes: PricePublishOutcome[],
+): void {
   for (const outcome of outcomes) {
     if (outcome.status === "sent" && outcome.commandId) {
       watchPriceCommand(db, broadcast, { tenantId, machineId: outcome.machineId, commandId: outcome.commandId });

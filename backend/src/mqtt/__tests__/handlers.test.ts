@@ -92,6 +92,17 @@ describe("handleCommandResult", () => {
     expect(args.where).toMatchObject({ commandId: "cmd-9281", machineId: MACHINE });
   });
 
+  // The machine keeps the prefix it was activated with, so a result from a
+  // machine since moved to another site still carries the old site.
+  it("finds the machine by tenant and id, not by the site in the topic", async () => {
+    const db = fakeDb();
+
+    await handleCommandResult(db, topic, { status: "completed" });
+
+    const args = db.machine.findFirst.mock.calls[0][0] as { where: Record<string, unknown> };
+    expect(args.where).toEqual({ id: MACHINE, tenantId: TENANT, disabledAt: null });
+  });
+
   it("does nothing when the topic's machine does not exist", async () => {
     const db = fakeDb({ machine: { findFirst: vi.fn(async () => null) } });
 

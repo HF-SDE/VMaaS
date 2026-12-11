@@ -39,7 +39,10 @@ async function AccountSection() {
         <TabsContent value="subscription" className="grid gap-4">
           {/* The plan is read off the session this page already has; only the
               portal button needs the browser. */}
-          <PlanCard subscription={session.subscription} />
+          <PlanCard
+            subscription={session.subscription}
+            hasOrganization={session.activeTenantId !== null}
+          />
           <PaymentMethodCard />
         </TabsContent>
         <TabsContent value="invoices">

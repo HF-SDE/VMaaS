@@ -609,12 +609,12 @@ paths:
                     required: [slotNumber, beginX, endX, beginY, endY, capacity]
                     properties:
                       id: { type: string, format: uuid, description: Udelades for nye slots }
-                      slotNumber: { type: integer }
+                      slotNumber: { type: integer, minimum: 1, maximum: 32 }
                       beginX: { type: integer, minimum: 0 }
                       endX: { type: integer, minimum: 0, description: "≥ beginX" }
                       beginY: { type: integer, minimum: 0 }
                       endY: { type: integer, minimum: 0, description: "≥ beginY" }
-                      capacity: { type: integer, minimum: 0 }
+                      capacity: { type: integer, minimum: 0, description: Bruges kun for nye slots; eksisterende slots beholder deres gemte kapacitet }
                       pins:
                         type: array
                         maxItems: 6
@@ -1755,7 +1755,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-              example: { error: This organization already has an active subscription. }
+              example: { error: This organization already has a subscription. }
         "502": { $ref: "#/components/responses/StripeUnreachable" }
         "500": { $ref: "#/components/responses/ServerError" }
 

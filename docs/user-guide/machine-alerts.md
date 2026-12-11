@@ -10,25 +10,23 @@ and to find an alert by its message, machine, site, type or date.
 
 | What you want to do | Permission needed | Default roles that have it |
 | --- | --- | --- |
-| Open the **Machine alerts** page | `machine:read` (see the note below) | owner, admin, operator, viewer |
-| See the alerts in the log | `alert:read` | owner, admin, operator, viewer |
-| Filter by machine, and use the **Go to machines** button | `machine:read` | owner, admin, operator, viewer |
+| Open the **Machine alerts** page and see the alerts | `alert:read` | owner, admin, operator, viewer |
+| Filter by machine, and see the **Go to machines** button | `machine:read` | owner, admin, operator, viewer |
 | Filter by site | `site:read` | owner, admin, operator, viewer |
 | Resolve an alert (on the dashboard, not on this page) | `alert:resolve` | owner, admin, operator |
 
 - With the default roles, everyone can use the whole page. Only a viewer cannot
   resolve alerts.
-- At the moment, opening the page needs `machine:read`. Without it you land on
-  the access-denied page (**Adgang nægtet**) with the message "You don't have
-  access to this page.".
-- With `machine:read` but without `alert:read`, the page opens but the log stays
-  empty and says "No alerts match your search.".
+- Without `alert:read`, opening the page takes you to the access-denied page
+  (**Access denied**) with the message "You do not have access to alerts.".
+- Without `machine:read`, the page still opens. Only the **Go to machines**
+  button is not shown.
 - Roles can be edited, so your organization may have set this up differently.
   See [Users and roles](users-and-roles.md).
 - Platform super admins can see the alerts of every organization.
-- Your organization needs an active subscription or trial. Without one the log
-  stays empty (see [Getting started](getting-started.md)). Super admins are not
-  affected.
+- Your organization needs an active subscription or trial. Without one, opening
+  the page takes you to the billing page, as on the other pages (see
+  [Getting started](getting-started.md)). Super admins are not affected.
 - **Machine alerts** is always listed in the sidebar under **Management**.
 
 ---
@@ -45,7 +43,7 @@ Do one of these:
 
 The page is titled **Machine alerts** with the text "Every alert reported by your
 machines." The **Go to machines** button at the top right opens the machine
-list.
+list. It is only shown if your role has `machine:read`.
 
 ---
 
@@ -55,7 +53,7 @@ Every alert has one of three types. The type is shown as a coloured badge.
 
 | Type | Badge | Raised when | Resolves itself? |
 | --- | --- | --- | --- |
-| **Offline** | Amber | A machine that was online loses its connection to the platform. | No. Resolve it yourself once the machine is back. |
+| **Offline** | Amber | A machine that was online loses its connection to the platform. | Yes, when the machine connects again. |
 | **Error** | Red | A configuration update (new prices, products or stock) did not reach a machine. | Yes, the next time an update reaches that machine. |
 | **Tamper** | Orange | Reserved for tampering with a machine. The platform does not raise tamper alerts yet. | — |
 
@@ -74,8 +72,9 @@ An **Offline** alert is raised each time a machine goes from online to offline.
   answering.
 - **Occurred** is the moment the connection dropped.
 - A machine that drops its connection several times gets one alert per drop.
-- The alert stays open when the machine comes back online. Check that the
-  machine works, then resolve the alert from the dashboard.
+- When the machine connects to the platform again, its open **Offline** alerts
+  are resolved automatically. **Resolved at** shows when it came back. You can
+  also resolve one yourself from the dashboard before that.
 
 ### Error
 
@@ -100,8 +99,8 @@ flowchart TD
     B -- yes --> D{What does the machine answer?}
     D -- update applied --> E[No alert.<br/>Open configuration alerts<br/>for the machine are resolved]
     D -- update failed --> F[Error alert:<br/>the machine's own explanation]
-    D -- nothing within 60 s --> G{Still online?}
-    G -- yes --> H[Error alert:<br/>no answer from the machine within 60 s]
+    D -- nothing within 180 s --> G{Still online?}
+    G -- yes --> H[Error alert:<br/>no answer from the machine within 180 s]
     G -- no --> C
 ```
 
@@ -109,7 +108,7 @@ flowchart TD
 | --- | --- |
 | "Configuration update did not reach the machine: *explanation*" | The machine tried to apply the update and reported that it failed. The explanation is the machine's own text. |
 | "Configuration update did not reach the machine: the machine reported a failure" | The machine reported a failure but gave no explanation. |
-| "Configuration update did not reach the machine: no answer from the machine within 60 s" | The machine was online, but it did not confirm the update within 60 seconds. |
+| "Configuration update did not reach the machine: no answer from the machine within 180 s" | The machine was online, but it did not confirm the update within 180 seconds (3 minutes). |
 
 Good to know:
 
@@ -120,6 +119,9 @@ Good to know:
   alerts are resolved at once. You do not need to resolve them yourself.
 - The machine keeps selling at the prices it already has until an update
   reaches it.
+- A machine that is busy with a customer finishes the sale before it applies
+  an update. That can take up to 2 minutes, which is why the platform waits 3
+  minutes for an answer before it raises the alert.
 
 ### Tamper
 
@@ -180,6 +182,10 @@ spinner shows while they load. When every alert is loaded, the log ends with
 If nothing matches your search and filters, the log says "No alerts match your
 search.".
 
+If the alerts cannot be loaded, the log shows a red message instead, for
+example "The alerts could not be loaded. Please try again.". See
+[Troubleshooting](#troubleshooting).
+
 ---
 
 ## Search the log
@@ -201,7 +207,8 @@ The search works together with the filters: an alert must match both.
    **Filters** panel opens on the left of the log. On a phone it opens above
    the log.
 2. Set one or more filters. The log updates straight away.
-3. Click the filter button again to hide the panel. Your filters stay on.
+3. Click the filter button again to hide the panel. Your filters stay on, and
+   the machine and site chips keep their names when you open it again.
 
 The filter button shows a red number when filters are set. The number counts
 every value you picked: each machine, each site, each type, and each date.
@@ -262,12 +269,16 @@ are raised. You do not need to reload.
 
 Good to know:
 
-- A new alert appears even if it does not match your search or filters.
+- A new alert only appears if it matches your search and filters. One that
+  does not match is not added; it shows when you change the search or filters
+  to include it, or reload the page.
+- An alert that arrived live is not listed a second time when you scroll down
+  and more alerts load. The count in "All *n* alerts loaded." includes it.
 - Other changes do not show live. When an alert is resolved, by you on the
-  dashboard or by someone else, its status here stays **Open** until you reload
-  the page.
-- The count in "All *n* alerts loaded." does not include alerts that arrived
-  live.
+  dashboard, by someone else or automatically, its status here stays **Open**
+  until you reload the page.
+- Live alerts only reach people whose role has `alert:read`. If your role
+  changes, reload the page.
 - If the live connection drops, the app reconnects by itself. Alerts raised
   while it was down appear when you reload the page.
 
@@ -277,17 +288,17 @@ Good to know:
 
 | What you see | What it means / what to do |
 | --- | --- |
-| **Adgang nægtet** with "You don't have access to this page." | Your role does not have `machine:read`, which the page needs at the moment. Ask an owner or admin. |
-| "No alerts match your search." with no search or filter set | Your organization has no alerts yet, or your role does not have `alert:read`, or the alerts could not be loaded. Reload the page. If it stays empty, ask an owner or admin to check your role. |
+| **Access denied** with "You do not have access to alerts." | Your role does not have `alert:read`. Ask an owner or admin. |
+| No **Go to machines** button | Your role does not have `machine:read`. The rest of the page works. |
+| "No alerts match your search." with no search or filter set | Your organization has no alerts yet. |
+| A red message in the log instead of alerts | The alerts could not be loaded. "This organization does not have an active subscription." means the subscription ended while the page was open (see [Account and billing](account-and-billing.md)). "You do not have access to alerts." means your role no longer has `alert:read`. "The alerts could not be loaded. Please try again." is any other failure: reload the page. |
 | "No alerts match your search." after searching or filtering | Nothing matches. Click **Clear all** in the **Filters** panel and empty the search box. |
 | "No machines found." or "No sites found." | Nothing matches what you typed. If you are sure it exists, your role may not have `machine:read` or `site:read`. |
-| A machine or site chip in the **Filters** panel shows a long code instead of a name | This happens after you hide the panel, or fold the **Machines** or **Sites** part, and open it again. The filter still works. To see the name again, remove the chip and pick the machine or site again. |
 | No **Resolve** button on this page | That is expected. Resolve alerts from the dashboard. |
-| An alert still shows **Open** after you resolved it | This page does not update resolved alerts live. Reload the page. |
-| An **Offline** alert stays open after the machine came back | Offline alerts are never resolved automatically. Resolve it from the dashboard. |
+| An alert still shows **Open** after you resolved it, or after the machine came back online | This page does not update resolved alerts live. Reload the page. |
+| An **Offline** alert stays open after the machine came back | Check the machine's status on the **Machines** page. If it is still **Offline**, the platform has not seen it connect yet; see [At the machine](at-the-machine.md). |
 | An **Error** alert disappeared from the dashboard by itself | A later configuration update reached the machine, which resolves its configuration alerts. Here it shows as **Resolved**. |
-| New alerts appear that do not match your filters | Alerts that arrive live are added at the top whatever the filters. Reload the page to see the filtered log again. |
-| The same alert appears twice in the log | It arrived live and was loaded again when you scrolled. Reload the page. |
+| A new alert you expected does not appear live | It does not match your search or filters. Clear them, or reload the page. |
 | The dates seem off by an hour or two in the **Time range** filter | The filter counts whole days in UTC. Widen the range by a day. |
 
 ---

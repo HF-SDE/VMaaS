@@ -49,6 +49,7 @@ flowchart TD
     A([VMaaS: Pick Slot]) -- "type slot number, press #" --> B{Price and stock}
     B -- "no price" --> N[Not for sale<br/>4 s] --> A
     B -- "nothing left" --> S[Sold out<br/>4 s] --> A
+    B -- "unsent sales store full" --> O[OUT OF SERVICE<br/>sales queue full<br/>4 s] --> A
     B -- "ok" --> P[Slot 12  15.00kr<br/>Insert  15.00kr]
     P -- "coin" --> P
     P -- "# on empty entry,<br/>nothing paid yet" --> C[Cancelled<br/>2 s] --> A
@@ -150,13 +151,17 @@ So `#` on an empty entry is the reliable way to back out of a slot choice.
 Before it opens the coin slot, the machine checks the chosen slot:
 
 - `Not for sale` (4 seconds): the slot has no price. This happens when neither
-  the slot nor its product has a price, when the price is 0, when the slot
-  number is above 32 (the machine holds prices for slots 1–32 only), or when
+  the slot nor its product has a price, when the price is 0, when the number
+  typed is above 32 (a machine has at most 32 slots, numbered 1–32), or when
   the machine has not yet received a recent price change.
 - `Sold out` (4 seconds): the machine's stock count for the slot is 0. See
   [Stock on the machine](#stock-on-the-machine).
+- `OUT OF SERVICE` / `sales queue full` (4 seconds): the machine already holds
+  as many unsent sales as it can store, so it could not record this one. It
+  sells again as soon as some have been sent. See
+  [When the machine is offline](#when-the-machine-is-offline).
 
-No money is taken in either case, and nothing is recorded.
+No money is taken in any of these cases, and nothing is recorded.
 
 ### When the motor fails
 
@@ -209,14 +214,15 @@ before: usually `VMaaS: Pick Slot`, or the slot and price during a purchase.
 | (unchanged) | `Timed out` | White | No coin for 60 s. Inserted money is kept; nothing is recorded. | 4 s |
 | (unchanged) | `Not for sale` | White | The slot has no price. | 4 s |
 | (unchanged) | `Sold out` | White | The slot has no stock left. | 4 s |
+| `OUT OF SERVICE` | `sales queue full` | White | The machine holds as many unsent sales as it can store, so it starts no sale until some have been sent. No money is taken. | 4 s |
 | (unchanged) | `Cancelled` | White | The slot choice was cancelled before any money went in. | 2 s |
-| (unchanged) | `Slot 12 chosen` | White | Cash sales are switched off on this start-up, so the machine only notes the choice. See [Troubleshooting](#troubleshooting). | 2 s |
-| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be stored. The item may have been delivered. May only flash briefly. | Up to 4 s |
+| (unchanged) | `Slot 12 chosen` | White | Cash sales are off: the machine has no prices yet, or its coin input failed at start-up. The machine only notes the choice. See [Troubleshooting](#troubleshooting). | 2 s |
+| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be stored, because the machine's storage failed. The item may have been delivered. | 4 s |
 | (unchanged) | `Code: ***_` | White | A door code is being typed. Each digit shows as `*`. | Until `#`, or 15 s idle |
 | (unchanged) | `Door released` | White | The door code was right and the lock was released. | 2 s |
 | (unchanged) | `Door error` | White | The door code was right, but the lock could not be released. The door stays locked. | 2 s |
 | (unchanged) | `Wrong code` | White | The door code did not match. | 2 s |
-| `MOTOR CONFIG ERR` | `check slot config on Motorcontrol` (scrolls) | **Red** | The motor board has no valid slot configuration. Slot choices are ignored until it clears. | Until the motor board answers normally |
+| `MOTOR CONFIG ERR` | `check slot config on Motorcontrol` (scrolls) | **Red** | The motor board has no valid slot configuration. Slot choices are ignored until it clears. A purchase nobody has paid into yet is cancelled, and on machines with coin-slot blocking no coins are taken meanwhile. | Until the motor board answers normally |
 
 The screens you see while the machine is being set up (blue, amber and green)
 are described in [First-Time Machine Setup](../guides/first-time-setup.md) and
@@ -279,12 +285,11 @@ The machine keeps its own count of what is left in each slot, so it can say
 - Once it has, a slot that is not in the admin app's layout, or whose quantity
   is 0, reads `Sold out`.
 
-The machine can remember up to 512 of its own sales that the platform has not
-yet included in a stock update. If that list fills up, every slot reads
-`Sold out` until the next stock update arrives. The same happens if the machine
-cannot read its sales list back when it starts. In both cases, recording a
-restock or confirming a count in the admin app clears it. See
-[Machines](machines.md).
+The count stays right however long the machine goes without a stock update, so
+a machine nobody touches keeps selling until a slot is really empty. If the
+machine cannot read its sales list back when it starts, every slot reads
+`Sold out` until the next stock update arrives. Recording a restock or
+confirming a count in the admin app clears it. See [Machines](machines.md).
 
 ---
 
@@ -312,15 +317,16 @@ When the connection is back:
 
 Limits to keep in mind:
 
-- The machine can hold roughly 240 unsent sales. Past that, each further sale
-  shows `MACHINE FAULT` / `no sale recorded`: the item may be delivered, but the
-  sale is not stored and the machine's stock count is not reduced. Bring the
-  machine back online well before that.
+- The machine can hold roughly 240 unsent sales. When that store is full it
+  stops selling: choosing a slot shows `OUT OF SERVICE` / `sales queue full`
+  and no money is taken. It sells again as soon as some sales have been sent.
+  Bring the machine back online well before that.
 - The door-release queue holds 128 KB. If it fills, the oldest unsent records
   are dropped.
 
 In the admin app, the machine shows as **Offline** about 45 seconds after it
-loses its connection, and an Offline alert is raised. See
+loses its connection, and an Offline alert is raised. The alert closes by itself
+when the machine connects again. See
 [What you see in the admin app](#what-you-see-in-the-admin-app).
 
 ---
@@ -362,12 +368,14 @@ When you save a price or stock change, the admin app tells you what happened:
 | --- | --- |
 | "Sending the update to {machine}…" | The machine is online and has been told to fetch. |
 | "The update is live on {machine}." | The machine fetched and applied it. |
-| "The update did not reach {machine}. See Alerts." | The machine reported a failure, or did not answer within 60 seconds. An Error alert is raised. |
+| "The update did not reach {machine}. See Alerts." | The machine reported a failure, or did not answer within 3 minutes. An Error alert is raised. |
 | "{machine} is offline. It will be updated the next time it comes online." | The change is stored and waits for the machine. |
 
-A wiring change waits for the machine to be idle. If a customer keeps it busy
-for long, the answer can take longer than 60 seconds. The alert raised in the
-meantime is closed automatically when the machine later reports success.
+Every update carries the motor wiring, and the machine only reports back once
+it has passed the wiring to the motor board, which waits for the machine to be
+idle. If a customer is buying, the answer can take up to 2 minutes, so the admin
+app waits 3 minutes before it reports a failure. If an alert is raised all the
+same, it is closed automatically when the machine later reports success.
 
 ---
 
@@ -467,10 +475,10 @@ prices for slots 1–32 only.
 
 | What you see | What it means / what to do |
 | --- | --- |
-| `Sold out` on a slot that is full | The machine's count for the slot is 0. Correct the quantity or confirm the count in the admin app; an online machine picks it up within seconds. A slot that is not in the machine's layout also reads `Sold out`. |
-| Every slot shows `Sold out` | Either the machine has 512 sales the platform has not yet confirmed in a stock update, or it could not read its own sales list when it started. Record a restock or confirm a count in the admin app to send fresh stock figures. |
-| `Not for sale` | The slot has no price (neither the slot nor its product), the price is 0, the slot number is above 32, or the machine has not received the latest prices yet (for example because it is offline). |
-| `Slot 12 chosen` and nothing else happens; coins are not credited | Cash sales are off on this start-up: the machine had no price list when it started, or the coin input failed. Restart the machine once it has received its configuration. |
+| `Sold out` on a slot that is full | The machine's count for the slot is 0. Correct the quantity or confirm the count in the admin app; an online machine picks it up within seconds. |
+| Every slot shows `Sold out` | The machine could not read its own sales list when it started. Record a restock or confirm a count in the admin app to send fresh stock figures. |
+| `Not for sale` | The slot has no price (neither the slot nor its product), the price is 0, the number typed is above 32 or is not a slot in the machine's layout, or the machine has not received the latest prices yet (for example because it is offline). |
+| `Slot 12 chosen` and nothing else happens; coins are not credited | Cash sales are off. Either the machine has not received a price list yet (cash sales start by themselves once it has, with no restart), or the coin input failed at start-up (restart the machine). |
 | A coin goes in but the `Insert` amount does not change | The coin's pulse count is not in the coin table, so it adds no credit. Check how the acceptor is programmed against `cash.valueByPulses`. The coin stays in the machine. |
 | Coins are refused at the idle screen | Correct on machines with coin-slot blocking. Choose a slot first. |
 | Coins are swallowed at the idle screen without credit | The machine is set up for coin-slot blocking (`cash.hasInhibit`), but the blocking line is not actually wired or working. Fix the wiring or change the setting. |
@@ -481,16 +489,17 @@ prices for slots 1–32 only.
 | `SLOT 12 FAILED` straight after payment | The motor board refused the slot, usually because the slot is not in its wiring table. Ask a super admin to check and publish the layout. |
 | The item came out but the sale shows as **Failed** | The vend took longer than the dispense timeout. Raise `timings.dispense_timeout_ms`. |
 | `MOTOR CONFIG ERR`, red screen | The motor board has no valid slot configuration. If a layout has been published for the machine, it is re-sent to the motor board automatically (at most every 30 seconds) and the screen clears by itself. Otherwise ask a super admin to publish the layout, or fix the motor board's `config.json`. |
-| `MACHINE FAULT` / `no sale recorded` | The sale could not be saved: the store of unsent sales is full (roughly 240 sales offline) or the flash failed. Get the machine back online so the backlog empties. |
+| `OUT OF SERVICE` / `sales queue full` | The machine holds about 240 unsent sales and cannot store another, so it starts no sale. Get the machine back online: it sells again as soon as the first sales have been sent (about one every 10 seconds). |
+| `MACHINE FAULT` / `no sale recorded` | The sale could not be saved because the machine's storage failed. The item may have been delivered. Restart the machine; if it happens again, have the controller checked. |
 | `Door error` | The code was right but the lock relay could not be driven, usually because it failed to start at boot. The door stays locked. Check the relay wiring and restart the machine. |
 | `Door released` but the door does not open | The relay fired. Check the lock's wiring and power. If the lock needs a longer pulse, raise `timings.door_unlock_ms` (2 000 ms at most). |
 | `Wrong code` with the right code | The door code is set in the machine's configuration file and may differ from what you expect. The shipped code is `1234`. |
 | The machine restarted by itself | Normal once every 60 days or so, after a certificate renewal. It waits until no purchase is under way. |
 | The machine sells but shows **Offline** in the admin app | It is selling offline. Check the site's Wi-Fi. Sales are sent once it reconnects. |
 | Sales appear in the admin app late, all at once | The machine was offline. The backlog is sent at about one sale every 10 seconds. |
-| Alert "Configuration update did not reach the machine: no answer from the machine within 60 s" | The machine was busy with a customer or slow to answer. If it reports success later, the alert closes itself. |
+| Alert "Configuration update did not reach the machine: no answer from the machine within 180 s" | The machine did not answer within 3 minutes, which is longer than a busy machine needs. Check its network. If it reports success later, the alert closes itself. |
 | Alert "…: v5 prices applied, wiring pending, machine busy" | Prices are live. The wiring is passed to the motor board when the machine is idle. The full configuration is applied again at the next restart. |
-| Alert "…: v5 wiring invalid" | The published layout fails the machine's checks, for example more than 32 slots. A super admin has to fix the layout and publish again. |
+| Alert "…: v5 wiring invalid" | The published layout fails the machine's checks. A super admin has to fix the layout and publish again. |
 | Alert "…: fetch failed: …" or "…: backend answered 503" | The machine could not download its configuration after three tries. Check the network, then save the change again or restart the machine. |
 | Saving a price or quantity shows no "Sending the update…" or "offline" message | Nothing was sent: the change matched what the machine already has, or the machine has never had a configuration published. In the second case a super admin has to publish its layout first. |
 | `Code rejected`, `Code expired`, `Cannot reach API` | See [Activation](#activation-entering-the-setup-code). |
@@ -538,8 +547,8 @@ the platform. Only two things at the machine raise alerts on the
 
 | Alert | Type | When | Closes |
 | --- | --- | --- | --- |
-| "Machine went offline" (sometimes with a reason in brackets) | Offline | About 45 seconds after the machine loses its connection. | Only when someone resolves it. Coming back online does not close it. |
-| "Configuration update did not reach the machine: …" | Error | The machine reported that a configuration failed, or an online machine did not answer within 60 seconds. | Automatically, when a later configuration is applied successfully. |
+| "Machine went offline" (sometimes with a reason in brackets) | Offline | About 45 seconds after the machine loses its connection. | Automatically, when the machine connects again. |
+| "Configuration update did not reach the machine: …" | Error | The machine reported that a configuration failed, or an online machine did not answer within 3 minutes. | Automatically, when a later configuration is applied successfully. |
 
 Failed vends, motor errors, door releases and wrong door codes do not raise
 alerts. The machine never raises Tamper alerts.

@@ -35,6 +35,9 @@ export type ConnectionDb = {
   machineEvent: {
     create(args: unknown): Promise<unknown>;
   };
+  securityAlert: {
+    updateMany(args: unknown): Promise<unknown>;
+  };
   $transaction<T>(fn: (tx: any) => Promise<T>, options?: unknown): Promise<T>;
 };
 
@@ -128,7 +131,15 @@ export async function recordConnectionEventService(
     });
 
     if (transitioned) {
-      if (input.status === "online") void redeliverOpenCommands(machine.id);
+      if (input.status === "online") {
+        void redeliverOpenCommands(machine.id);
+
+        // The machine is back, so the alert raised when it dropped is over.
+        await db.securityAlert.updateMany({
+          where: { machineId: machine.id, type: "offline", resolvedAt: null },
+          data: { resolvedAt: new Date() },
+        });
+      }
 
       if (input.status === "offline" && machine.tenantId) {
         const [alertError, row] = await createAlertService({

@@ -109,8 +109,7 @@ resend an invitation or change its role, invite the same address again (see
 ## Invite a member
 
 You invite people by email address. They do **not** need a VMaaS account yet: if they have none, they create one
-from the link in the email. The dialog's own description says "Invite an existing VMaaS user", but anyone with an
-email address can be invited.
+from the link in the email. The dialog says so too: "Invite someone to this tenant by email."
 
 ![Inviting a member](images/users-invite.png)
 
@@ -194,14 +193,14 @@ The change is saved as soon as you pick. There is no **Save** button and no conf
 - The new permissions apply on the server straight away. The member's menus and buttons update the next time their
   page loads.
 - You cannot change your own role. Your row shows a badge, not a dropdown. Ask another member who can manage members.
-- If the change fails, a pop-up says "Failed to update role - status: *number*". The dropdown may still show the role
-  you picked. Reload the page to see the role that is really saved.
+- If the change fails, a pop-up says why and the dropdown goes back to the role that is saved. See
+  [Troubleshooting](#troubleshooting).
+- You cannot change the role of the **last owner**. The pop-up then says "The last owner's role cannot be changed.
+  Make another member an owner first." Changing an owner's role is allowed while at least one other owner remains.
 - The table is not re-sorted until you reload.
 
 > **Careful with the owner role.** Anyone who can manage members can make another member an **owner**, and an owner
-> can manage billing. The app also does **not** stop you from changing the role of the last owner. If no member is
-> an owner, nobody in the organization can manage billing until someone with `user:manage` gives a member the owner
-> role again.
+> can manage billing.
 
 ---
 
@@ -213,15 +212,14 @@ The change is saved as soon as you pick. There is no **Save** button and no conf
 
 There is no confirmation step. The member is removed as soon as you click.
 
-- The app is meant to say "Member removed." and refresh the list. In the current version the list may not update and
-  no message may appear. Reload the page: the member is gone.
+- The pop-up says "Member removed." and the list refreshes.
 - The person loses access to your organization straight away. The next page they open sends them to choose another
   organization, or to create one if they have none.
 - Their VMaaS account is not deleted. They keep their other organizations. To add them back, invite them again.
 - You cannot remove yourself. **Remove from tenant** never appears on your own row. There is no "leave organization"
   option, so ask another member who can manage members.
-- You cannot remove the **last owner**. The pop-up then says "Conflict". Make another member an owner first.
-  Removing an owner is allowed while at least one other owner remains.
+- You cannot remove the **last owner**. The pop-up then says "The last owner cannot be removed. Make another member
+  an owner first." Removing an owner is allowed while at least one other owner remains.
 
 ---
 
@@ -246,7 +244,7 @@ Every organization is created with these four roles:
 
 | Role | What it can do out of the box | Can it be changed? |
 | --- | --- | --- |
-| **owner** | Everything, including billing. The person who creates the organization becomes its first owner. | No. The owner card has no edit or delete button. |
+| **owner** | Everything, including billing. The person who creates the organization becomes its first owner. | No. The owner card has no edit or delete button, and the server refuses both. |
 | **admin** | Every permission except `tenant:manage`, which no page uses yet. In practice everything an owner can do, except billing. | Yes: rename, change permissions, delete when unused. |
 | **operator** | Day-to-day work: see machines, sites, products, sales and alerts; edit slots and stock; resolve alerts. No access to **Users** or **Roles**. | Yes. |
 | **viewer** | Read-only: machines, sites, products, sales, alerts and the member list. | Yes. |
@@ -311,10 +309,13 @@ The pop-up says "Role saved." and the card updates.
 
 The pop-up says "Role deleted." and the card disappears. There is no undo.
 
-- **A role that any member has cannot be deleted.** The pop-up then says "That role name is taken, or the role is
-  still in use." Give those members another role first.
-- **Open invitations for the role are deleted with it.** The invited person's link then shows "Invitation not
-  found". Invite them again with another role.
+- **A role that any member has cannot be deleted.** The pop-up then says "This role is assigned to members and
+  cannot be deleted". Give those members another role first.
+- **A role that an open invitation uses cannot be deleted either.** The pop-up then says "This role is used by
+  pending invitations and cannot be deleted". Open invitations are not listed anywhere (see
+  [Pending invitations are not listed](#pending-invitations-are-not-listed)), so either invite the same addresses
+  again with another role, which moves their invitations to that role, or wait until the invitations expire, 7 days
+  after they were sent.
 - The **owner** role cannot be deleted. Its card has no bin button.
 - The default **admin**, **operator** and **viewer** roles can be deleted like any other role, once nobody has them.
 
@@ -336,16 +337,16 @@ the sections you are not allowed to see.
 | `user:manage` | On the Members page: **Remove from tenant**, and (together with `role:view`) **Invite member** and the **Role** dropdown. | owner, admin |
 | `role:view` | **Roles** in the sidebar and the **Roles** page. Also needed for **Invite member** and the **Role** dropdown on the Members page, which list your roles. | owner, admin |
 | `role:manage` | **New role**, and editing and deleting roles (except **owner**). Needs `role:view` as well to reach the page. | owner, admin |
-| `machine:read` | The **Machines** list and each machine's page, including its slots and stock. On the dashboard: the **Machines online**, **Needs service** and **Slots to restock** cards and the **Restock queue**. The **Machine alerts** page needs it too, next to `alert:read`: without it, opening that page shows the access denied page. | owner, admin, operator, viewer |
-| `machine:write` | **Create machine** (adding a machine with its setup code), and editing and deleting machines. | owner, admin |
+| `machine:read` | The **Machines** list and each machine's page, including its slots and stock. On the dashboard: the **Machines online**, **Needs service** and **Slots to restock** cards and the **Restock queue**. On **Machine alerts**: the **Go to machines** button. | owner, admin, operator, viewer |
+| `machine:write` | **Claim machine** (adding a machine with its setup code), and editing and deleting machines. | owner, admin |
 | `site:read` | The **Sites** list and each site's page. The site search when you place a machine, and the site filter on **Machine alerts**. | owner, admin, operator, viewer |
 | `site:write` | **Create Site**, and editing and deleting sites. | owner, admin |
 | `product:read` | The **Products** list and each product's page. The product search in **Edit slot**. | owner, admin, operator, viewer |
 | `product:write` | **Create Product**, and editing, archiving, unarchiving and deleting products. | owner, admin |
-| `slot:manage` | Saving **Edit slot**: which product a slot sells, its stock and its price, and confirming a stock count. **Edit slot** is shown to anyone who can open a machine, but without this permission saving fails with "You do not have permission to change slots." | owner, admin, operator |
+| `slot:manage` | **Edit slot**: which product a slot sells, its stock and its price, and confirming a stock count. Without this permission **Edit slot** is not shown. | owner, admin, operator |
 | `sale:read` | The **Sales** page. On the dashboard: the revenue cards, the **Sales** summary and the sales map. | owner, admin, operator, viewer |
 | `sale:refund` | Nothing yet. The app has no refund feature. | owner, admin |
-| `alert:read` | The **Machine alerts** page. On the dashboard: the **Open alerts** card and the **Needs attention** list. | owner, admin, operator, viewer |
+| `alert:read` | The **Machine alerts** page, including new alerts that appear live. On the dashboard: the **Open alerts** card and the **Needs attention** list. | owner, admin, operator, viewer |
 | `alert:resolve` | The **Resolve** button on alerts in the dashboard's **Needs attention** list. | owner, admin, operator |
 
 ---
@@ -362,8 +363,8 @@ Billing is not controlled by a permission. It belongs to members whose role is t
   page saying an owner needs to reactivate billing.
 - The person who creates the organization is its first owner. You can have several owners: invite someone as
   **owner** or change a member's role to **owner**.
-- The last owner cannot be removed, but their role can be changed. See the warning in
-  [Change a member's role](#change-a-members-role).
+- The last owner cannot be removed and their role cannot be changed, so an organization always has at least one
+  owner. Make another member an owner first.
 
 [Account and billing](account-and-billing.md) covers the billing screens.
 
@@ -404,9 +405,9 @@ sidebar stays, so you can carry on elsewhere.
 
 ![The access denied page](images/forbidden.png)
 
-- The title is **Adgang nægtet** (Danish for "Access denied").
+- The title is **Access denied**.
 - Under it, a sentence says what you were denied, or "You don't have access to this page." if no reason was given.
-- **Tilbage til oversigten** ("Back to the overview") takes you to the dashboard.
+- **Back to dashboard** takes you to the dashboard.
 
 If your session has expired you are sent to the sign-in page instead.
 
@@ -417,14 +418,15 @@ If your session has expired you are sent to the sign-in page instead.
 | "You do not have access to roles." | You opened **Roles** without `role:view`. |
 | "You do not have access to machines." | You opened **Machines** or a machine's page without `machine:read`. |
 | "You do not have access to sites." | You opened **Sites** or a site's page without `site:read`. |
-| "Du har ikke adgang til produkter." | You opened the **Products** list without `product:read`. This one is in Danish. |
+| "You do not have access to products." | You opened the **Products** list without `product:read`. |
 | "You do not have access to products." | You opened a product's page without `product:read`. |
 | "You do not have access to sales." | You opened **Sales** without `sale:read`. |
 | "You do not have permission to create products." | The server refused to save a product. You are missing `product:write`. |
 | "You do not have permission to create sites." | The server refused to save a site. You are missing `site:write`. |
 | "You do not have permission to claim machines." | The server refused to add a machine. You are missing `machine:write`. |
 | "Only super admins have access to this page." | You opened a super admin page. |
-| "You don't have access to this page." | No specific reason was given, for example when you open **Machine alerts** without `alert:read` or without `machine:read`. |
+| "You do not have access to alerts." | You opened **Machine alerts** without `alert:read`. |
+| "You don't have access to this page." | No specific reason was given. |
 
 To get access, ask an owner or admin to give you a role with the permission you need, or to add the permission to
 your role.
@@ -446,27 +448,28 @@ your role.
 | "You do not have permission to invite members." | Your permissions changed while the page was open. Reload the page. |
 | The invited person never got the email | Ask them to check spam. Invite the same address again to send a new email and restart the 7 days. |
 | The invited person sees "Invitation expired" | More than 7 days have passed. Invite the same address again. |
-| The invited person sees "Invitation not found" | The link is wrong, or the role on the invitation was deleted. Invite them again. |
+| The invited person sees "Invitation not found" | The link is wrong or out of date. Invite them again and ask them to use the newest email. |
 | The invited person sees "This invitation is for a different account" | They are signed in with another address. They must sign in with the invited address. |
-| A person you removed and invited again gets "Something went wrong. Please try again." when accepting | Check the Members page after a reload. In this case the person has usually been added anyway. |
-| "Role updated successfully" never appears; you see "Failed to update role - status: *number*" | The role was not changed. Reload the page to see the saved role. `403` means you lack permission. |
-| Nothing seems to happen after **Remove from tenant** | Reload the page. The member has most likely been removed. |
-| Pop-up "Conflict" after **Remove from tenant** | That member is the last owner. Make another member an owner first. |
-| Pop-up "Forbidden" after **Remove from tenant** | The server says you lack `user:manage`. Reload the page. |
+| "The last owner's role cannot be changed. Make another member an owner first." | That member is the only owner. Make another member an owner first, then change this one. The dropdown goes back to **owner**. |
+| "The last owner cannot be removed. Make another member an owner first." | That member is the only owner. Make another member an owner first. |
+| "Unknown role: *name*" after changing a role | That role was deleted after the page loaded. Reload the page and pick another role. |
+| Pop-up "You do not have permission to change members." on the Members page | The server says you lack `user:manage`, for example because your role changed while the page was open. Reload the page. |
+| "That member could not be changed. Reload the page and try again." | The role change or removal failed for a reason the server did not explain. Reload the page and try again. |
 | "You do not have access to members." above the member list | Your permission to see members was removed. Reload the page. |
 | "Your session has expired. Sign in again." | Sign in again. |
 | "An unexpected error occurred. Please try again." | A server error. Try again in a moment. |
 | "That request could not be read. Reload the page and try again." | Reload the page. If you edited the address by hand, remove the extra parts. |
 | "A role with this name already exists." | Pick another name. Names are compared in lowercase, so `Manager` and `manager` clash. |
 | "Name is required" | Type a role name. |
-| "That role name is taken, or the role is still in use." | When creating or renaming: the name is taken. When deleting: members still have the role. Give them another role first. |
+| "A role with that name already exists" | Someone else created a role with that name after the page loaded. Pick another name. |
+| "This role is assigned to members and cannot be deleted" | Give those members another role first. |
+| "This role is used by pending invitations and cannot be deleted" | Invite those addresses again with another role, or wait until the invitations expire (7 days after they were sent). |
 | "That role no longer exists." | Someone else deleted the role. Reload the page. |
 | "You do not have permission to manage roles." | You lack `role:manage`, or it was removed while the page was open. |
 | "Check the fields and try again." | The server rejected the role. Check the name and try again. |
 | "Error fetching roles: …" on the Roles page | The roles could not be loaded. Reload the page. |
 | A member still sees old menus after a role change | Their pages update on the next load. Ask them to reload. |
-| Nobody can manage billing | No member has the **owner** role. Someone with `user:manage` must give a member the owner role. |
-| **Adgang nægtet** page | You lack a permission. See [The access denied page](#the-access-denied-page). |
+| **Access denied** page | You lack a permission. See [The access denied page](#the-access-denied-page). |
 
 ---
 

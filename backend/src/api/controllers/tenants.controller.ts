@@ -213,7 +213,11 @@ export async function updateMemberRoleController(req: Request, res: Response) {
   const data = updateMemberRoleSchema.extend(requireTenantId.shape).parse(req);
   const { tenantId, params, body } = data;
 
-  await updateMemberRoleService(tenantId, params.userId, body.roleName);
+  const result = await updateMemberRoleService(tenantId, params.userId, body.roleName);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
 
   res.status(200).json({ message: "Role updated successfully" });
 }

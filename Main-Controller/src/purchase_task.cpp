@@ -38,14 +38,26 @@ namespace
 
     vmaas::CoinConfig coin_cfg;
     vmaas::PurchaseConfig purchase_cfg;
+    uint32_t dispense_timeout_ms_ = 0;
     prices::Table table;
     /// How many items each slot has, including this machine's own sales the
     /// backend has not counted yet. Guarded by price_mutex, like `table`:
-    /// config_sync swaps the baseline from its task.
+    /// config_sync swaps the baseline from its task. Changed only through
+    /// stock_store, which the same lock covers.
     vmaas::StockLedger stock;
 
+    /// begin() found no prices, so cash sales wait for the first ones from
+    /// set_prices(). Main task only.
+    bool waiting_for_prices = false;
+    /// The cash calibration that came with the latest set_prices(), for a
+    /// machine still waiting for its first prices. Guarded by price_mutex.
+    bool late_prices = false;
+    vmaas::CoinConfig late_coin_cfg;
+    vmaas::PurchaseConfig late_purchase_cfg;
+
     /**
-     * @brief Guards `table` alone, not the rest of this file's state.
+     * @brief Guards `table`, plus `stock` and the late_* fields as noted
+     *        there; not the rest of this file's state.
      *
      * Everything else here belongs to the main task. `table` is the one piece
      * config_sync writes from its own task, and both of its readers matter:
@@ -90,8 +102,9 @@ namespace
     /// record - there is no other path a PurchaseOutput can reach the rest
     /// of this file by.
     vmaas::PurchaseState prev_state_ = vmaas::PurchaseState::Idle;
-    /// Hold timer for the cosmetic "Slot not for sale" notice ONLY. It never
-    /// touches `machine` and its expiry never calls reset() - see tick().
+    /// Hold timer for notices that are not a purchase state: "Not for sale",
+    /// "Sold out", "OUT OF SERVICE" and "MACHINE FAULT". It never touches
+    /// `machine` and its expiry never calls reset() - see tick().
     uint32_t notice_until_ms = 0;
     uint32_t last_dropped_edges = 0;
     char last_row0[17] = {};
@@ -288,8 +301,8 @@ namespace
             xSemaphoreTake(price_mutex, portMAX_DELAY) == pdTRUE)
         {
             const int64_t at = clock_ok ? static_cast<int64_t>(std::time(nullptr)) : 0;
-            if (!stock.record_sale(outbox::ledger(), seq, o.slot, at)) {
-                ESP_LOGE(TAG, "own-sales list is full: every slot reads sold out until the next stock baseline");
+            if (!stock_store::record_sale(stock, outbox::ledger(), seq, o.slot, at)) {
+                ESP_LOGE(TAG, "own sale not recorded: every slot reads sold out until the next stock baseline");
             }
             stock_store::save(stock);
             xSemaphoreGive(price_mutex);
@@ -305,7 +318,8 @@ namespace
         const bool was_already_settled = (prev_state_ == vmaas::PurchaseState::Settled);
         prev_state_ = o.state;
 
-        port.set_inhibit(o.inhibit_coins);
+        // Also shut while the motor-fault banner is up: see set_motor_fault().
+        port.set_inhibit(o.inhibit_coins || motor_fault_active_);
 
         if (o.stop_motor && motor_ != nullptr)
         {
@@ -317,9 +331,11 @@ namespace
 
         if (o.settle_sale && !settle(o, reason))
         {
-            notice_until_ms = 0;
             show("MACHINE FAULT", "no sale recorded");
-            settled_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
+            // Held as a notice, not as a settled sale: the machine is Idle
+            // from here on, so the next tick() would draw the idle screen
+            // over it straight away.
+            notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
             machine->reset();
             return;
         }
@@ -370,48 +386,19 @@ namespace
             vTaskDelay(DRAIN_INTERVAL);
         }
     }
-}
 
-namespace purchase_task
-{
-    bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms)
+    /**
+     * @brief The part of begin() that needs prices: state machines, coin
+     *        port, drain task.
+     *
+     * Main task only, and at most once per boot: from begin() when there are
+     * prices on flash, otherwise from tick() once set_prices() has delivered
+     * the first ones. The state machines copy coin_cfg and purchase_cfg here,
+     * which is why a later calibration change waits for a reboot.
+     */
+    bool start_cash()
     {
-        lcd_ = &lcd;
-        display_ok_ = display_ok;
-        motor_ = &motor;
-
-        if (price_mutex == nullptr) price_mutex = xSemaphoreCreateMutex();
-        if (price_mutex == nullptr)
-        {
-            ESP_LOGE(TAG, "could not create the price lock; cash sales disabled");
-            return false;
-        }
-
-        if (!prices::load(coin_cfg, purchase_cfg, table))
-        {
-            ESP_LOGE(TAG, "no price table: cash sales disabled");
-            return false;
-        }
-
-        purchase_cfg.dispense_timeout_ms = dispense_timeout_ms;
-
-        outbox::begin();
-
-        // Own sales first, then the baseline, so set_baseline() drops the
-        // ones the stored baseline already counts.
-        // Fail closed: own sales that cannot be read back may be items already
-        // sold, so nothing is sold until a fresh baseline arrives.
-        if (stock_store::load(stock) == stock_store::LoadResult::Failed)
-        {
-            ESP_LOGE(TAG, "own sales could not be restored: every slot reads sold out until the next stock baseline");
-            stock.mark_unreliable();
-        }
-        // Heap, briefly: a baseline is ~550 bytes and static DRAM is full.
-        vmaas::StockBaseline *boot_baseline = new vmaas::StockBaseline();
-        if (prices::load_stock(*boot_baseline)) stock.set_baseline(*boot_baseline);
-        delete boot_baseline;
-        ESP_LOGI(TAG, "stock: %s, %u own sales pending", stock.has_baseline() ? "enforced" : "not published yet",
-                 static_cast<unsigned>(stock.own_sale_count()));
+        purchase_cfg.dispense_timeout_ms = dispense_timeout_ms_;
 
         static vmaas::CoinAcceptor acc(coin_cfg);
         static vmaas::Purchase mac(purchase_cfg);
@@ -437,7 +424,78 @@ namespace purchase_task
         return true;
     }
 
-    void set_prices(const prices::Table &fresh)
+    /// Main task: start cash sales once the first prices have arrived.
+    void start_with_late_prices()
+    {
+        bool arrived = false;
+        if (xSemaphoreTake(price_mutex, portMAX_DELAY) == pdTRUE)
+        {
+            if (late_prices)
+            {
+                coin_cfg = late_coin_cfg;
+                purchase_cfg = late_purchase_cfg;
+                arrived = true;
+            }
+            xSemaphoreGive(price_mutex);
+        }
+        if (!arrived) return;
+
+        waiting_for_prices = false;
+        ESP_LOGI(TAG, "first prices arrived; starting cash sales");
+        start_cash();
+    }
+}
+
+namespace purchase_task
+{
+    bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms)
+    {
+        lcd_ = &lcd;
+        display_ok_ = display_ok;
+        motor_ = &motor;
+        dispense_timeout_ms_ = dispense_timeout_ms;
+
+        if (price_mutex == nullptr) price_mutex = xSemaphoreCreateMutex();
+        if (price_mutex == nullptr)
+        {
+            ESP_LOGE(TAG, "could not create the price lock; cash sales disabled");
+            return false;
+        }
+
+        // With or without prices: a stock baseline can arrive before the
+        // first prices do, and set_stock() must then apply it over the own
+        // sales on flash rather than save an empty list over them.
+        outbox::begin();
+
+        // Own sales first, then the baseline, so set_baseline() drops the
+        // ones the stored baseline already counts.
+        const bool restored = stock_store::load(stock) != stock_store::LoadResult::Failed;
+        // Heap, briefly: a baseline is ~550 bytes and static DRAM is full.
+        vmaas::StockBaseline *boot_baseline = new vmaas::StockBaseline();
+        if (prices::load_stock(*boot_baseline)) stock_store::set_baseline(stock, *boot_baseline);
+        delete boot_baseline;
+        // Fail closed: own sales that cannot be read back may be items already
+        // sold, so nothing is sold until a fresh baseline arrives. Marked after
+        // the stored baseline, which is not fresh but would lift the mark.
+        if (!restored)
+        {
+            ESP_LOGE(TAG, "own sales could not be restored: every slot reads sold out until the next stock baseline");
+            stock.mark_unreliable();
+        }
+        ESP_LOGI(TAG, "stock: %s, %u own sales pending", stock.has_baseline() ? "enforced" : "not published yet",
+                 static_cast<unsigned>(stock.own_sale_count()));
+
+        if (!prices::load(coin_cfg, purchase_cfg, table))
+        {
+            ESP_LOGE(TAG, "no price table: cash sales start when the first prices arrive");
+            waiting_for_prices = true;
+            return false;
+        }
+
+        return start_cash();
+    }
+
+    void set_prices(const prices::Table &fresh, const vmaas::CoinConfig &coin, const vmaas::PurchaseConfig &purchase)
     {
         if (price_mutex == nullptr)
         {
@@ -447,15 +505,13 @@ namespace purchase_task
 
         if (xSemaphoreTake(price_mutex, portMAX_DELAY) != pdTRUE) return;
         table = fresh;
+        // Used only if cash sales are still waiting for their first prices.
+        late_coin_cfg = coin;
+        late_purchase_cfg = purchase;
+        late_prices = true;
         xSemaphoreGive(price_mutex);
 
-        if (cash_enabled) {
-            ESP_LOGI(TAG, "prices updated live");
-        }
-        else {
-            // begin() never reached the coin port, so nothing counts pulses yet.
-            ESP_LOGW(TAG, "prices updated, but cash was disabled at boot; a restart is needed to sell");
-        }
+        ESP_LOGI(TAG, "prices updated");
     }
 
     void set_stock(const vmaas::StockBaseline &baseline)
@@ -467,7 +523,7 @@ namespace purchase_task
         }
 
         if (xSemaphoreTake(price_mutex, portMAX_DELAY) != pdTRUE) return;
-        stock.set_baseline(baseline);
+        stock_store::set_baseline(stock, baseline);
         stock_store::save(stock);
         const size_t pending = stock.own_sale_count();
         xSemaphoreGive(price_mutex);
@@ -486,7 +542,7 @@ namespace purchase_task
         if (price_mutex != nullptr && xSemaphoreTake(price_mutex, portMAX_DELAY) == pdTRUE)
         {
             price = prices::for_slot(table, slot);
-            sold_out = stock.sold_out(slot);
+            sold_out = stock_store::sold_out(stock, slot);
             xSemaphoreGive(price_mutex);
         }
 
@@ -502,6 +558,17 @@ namespace purchase_task
         {
             ESP_LOGI(TAG, "slot %u is sold out", static_cast<unsigned>(slot));
             show(nullptr, "Sold out");
+            notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
+            return;
+        }
+
+        // The sale is written once the motor has answered, so the room for it
+        // is checked now, before the sale starts: a vend whose sale cannot be
+        // stored must not happen.
+        if (!outbox::has_room())
+        {
+            ESP_LOGE(TAG, "outbox is full; no sales until queued ones are sent");
+            show("OUT OF SERVICE", "sales queue full");
             notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
             return;
         }
@@ -531,7 +598,11 @@ namespace purchase_task
 
     void tick(uint32_t now_ms)
     {
-        if (!cash_enabled) return;
+        if (!cash_enabled)
+        {
+            if (waiting_for_prices) start_with_late_prices();
+            return;
+        }
 
         vmaas::CoinEdge edge;
         while (port.next(edge)) {
@@ -602,7 +673,14 @@ namespace purchase_task
         if (fault_on == motor_fault_active_) return;
 
         motor_fault_active_ = fault_on;
-        if (!fault_on)
+        if (fault_on)
+        {
+            // Nothing can be dispensed now, and the customer can no longer
+            // see the purchase. apply() keeps the coin slot shut from here
+            // on, so a part-paid purchase takes no more money either.
+            cancel_unpaid();
+        }
+        else
         {
             last_row0[0] = '\0';
             last_row1[0] = '\0';

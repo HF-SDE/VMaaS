@@ -23,9 +23,8 @@ Roles can be edited, so your organization may differ from the defaults above.
 
 - Without `machine:read`, opening **Machines** takes you to the "forbidden" page with the reason
   "You do not have access to machines."
-- Without `machine:write`, the **Create machine**, **Edit** and **Delete** buttons are not shown.
-- **Edit slot** is shown to everyone who can open the machine, but saving needs `slot:manage`. Without it you get
-  "You do not have permission to change slots."
+- Without `machine:write`, the **Claim machine**, **Edit** and **Delete** buttons are not shown.
+- Without `slot:manage`, **Edit slot** is not shown. You can still see every slot.
 - The site field uses your sites list, so claiming or moving a machine also needs `site:read`. The product field in
   a slot uses your products list, so it needs `product:read`. All default roles have both.
 - Like every page in the app, these pages need an active subscription or trial. See
@@ -42,10 +41,10 @@ Two different things happen before a machine shows up in your list, done by two 
 | Step | Who | Where | What it does |
 | --- | --- | --- | --- |
 | **Creating** a machine | A platform super admin | **Super admin** > **Set up machines** | Registers the machine on the platform. It gets a name, a generated serial number such as `VM-16FEE909`, and its slot layout and motor wiring. It belongs to no organization yet. See [Super admin](super-admin.md). |
-| **Claiming** a machine | You (`machine:write`) | **Machines** > **Create machine** | Binds that already registered machine to your organization and one of your sites, and gives you a one-time setup code. |
+| **Claiming** a machine | You (`machine:write`) | **Machines** > **Claim machine** | Binds that already registered machine to your organization and one of your sites, and gives you a one-time setup code. |
 
-The button on your **Machines** page is labelled **Create machine**, but it does not create anything new. It claims a
-machine that already exists on the platform, using the serial number printed on it. The machine keeps the name the
+The **Claim machine** button on your **Machines** page does not create anything new. It claims a machine that
+already exists on the platform, using the serial number printed on it. The machine keeps the name the
 super admin gave it; you can rename it afterwards.
 
 ```mermaid
@@ -82,8 +81,8 @@ organization cannot claim a machine you have claimed.
 | **ID** | The machine's internal ID. | No |
 | ⋯ | Row actions, see below. | — |
 
-Click a column header to sort by it, and click again to reverse the order. The list is sorted by **Created** until
-you pick another column.
+Click a column header to sort by it, and click again to reverse the order. The list is sorted by **Created**, newest
+first, until you pick another column.
 
 ### Row actions
 
@@ -119,7 +118,7 @@ first, see [Sites](sites.md).
 ![Claiming a machine with its serial number and site](images/machine-claim.png)
 
 1. Go to **Management** > **Machines**.
-2. Click **Create machine**.
+2. Click **Claim machine**.
 3. Type the **Serial number**. Letters are turned into capitals as you type.
 4. In **Site**, start typing a site's name or city, and pick the site from the list.
 5. Click **Claim machine**.
@@ -167,7 +166,7 @@ organization.
 
 When the time runs out, the dialog says `This code has expired.` Click **New code**.
 
-**Closing the dialog loses the code.** To get a new one later, claim the machine again: click **Create machine**,
+**Closing the dialog loses the code.** To get a new one later, claim the machine again: click **Claim machine**,
 enter the same serial number and a site, and click **Claim machine**. This gives a new code and cancels the old one.
 You can also choose a different site this way. This only works until the machine has been activated.
 
@@ -216,9 +215,9 @@ What moves a machine between them:
 
 - **Never seen → Online**: the machine connects for the first time, right after a successful activation.
 - **Online → Offline**: the connection drops. An **offline** alert is raised at the same time, "Machine went offline",
-  with the reason in brackets when one is known. It shows on [Machine alerts](machine-alerts.md) and stays open until
-  someone resolves it there; reconnecting does not resolve it.
-- **Offline → Online**: the machine reconnects. The platform then resends any update that is waiting for it.
+  with the reason in brackets when one is known. It shows on [Machine alerts](machine-alerts.md).
+- **Offline → Online**: the machine reconnects. Its open **offline** alerts are resolved automatically, and the platform
+  resends any update that is waiting for it.
 
 A machine never goes back to **Never seen**.
 
@@ -253,8 +252,8 @@ All figures are for this machine only. "Last 30 days" counts back from now.
 | **Stock level** | A ring showing how full the machine is, `<n>% full` | `<loaded> of <capacity> units loaded`. Then `All <n> slots stocked`, or `<n> of <m> slots empty`. |
 | **Open alerts** | The number of this machine's alerts that are not resolved yet | `<n> raised in the last 30 days` and `<n> over the 30 days before`. A badge such as `+50.0%` compares the two periods; it is hidden when the earlier period had none. |
 
-A machine without slots shows `—`, `No slots configured` and `Add slots to track stock` on the stock card. Slots are
-added by a super admin in the layout editor; you cannot add them yourself.
+A machine without slots shows `—`, `No slots configured` and `Slots are set up by the platform administrator` on the
+stock card. Slots are added by a super admin in the layout editor; you cannot add them yourself.
 
 ### Overview: the slots table
 
@@ -267,7 +266,7 @@ Below the cards is every slot in the machine, all on one page.
 | **Stock** | Units left and capacity, for example `3 / 10`. An `Empty` badge when there are 0 left. |
 | **Price** | The slot's own price. `—` means the slot charges what the product costs. |
 | **Position** | Where the slot sits in the cabinet, for example `x0 y2`. Columns count from the left and rows from the bottom, both starting at 0. A range such as `x2…3` means the slot is two columns wide. |
-| ⋯ | **Edit slot**, **View product** (when the slot has a product) and **Copy ID**. |
+| ⋯ | **Edit slot** (with `slot:manage`), **View product** (when the slot has a product) and **Copy ID**. |
 
 - **Search slots...** finds slots by product name or slot number.
 - Click **Slot**, **Product**, **Stock** or **Price** to sort; click again to reverse. Sorting by **Stock** puts the
@@ -292,7 +291,7 @@ Each slot shows its number and `units/capacity`, coloured by how full it is:
 | Blue | **Well stocked** | More than 60 % |
 
 Click a slot to see its product (or `Empty`), **Stock**, **Level**, **Price** (`Product price` when the slot has no
-price of its own) and **Position**, with the buttons **View product** and **Edit slot**.
+price of its own) and **Position**, with the buttons **View product** and **Edit slot** (with `slot:manage`).
 
 A machine without slots shows `This machine has no slots yet.`
 
@@ -315,11 +314,8 @@ You can rename a machine or move it to another of your sites.
 | **Site** | Yes | One of your organization's sites, picked from the list. | Starts filled in with the current site. Clearing it gives `site is required`. |
 
 **What happens next**: the toast `Machine saved.` appears and the page shows the new values. The machine's sales and
-alerts stay with it and now count under the new site.
-
-> **Caution: moving an activated machine.** A machine learns its site when it is activated and keeps using it. After
-> you move an activated machine to another site, the platform no longer accepts the machine's live connection on the
-> old site, so price and stock updates cannot reach it that way. Move a machine before it is activated where you can.
+alerts stay with it and now count under the new site. You can move a machine at any time, also after it has been
+activated: it keeps its connection, and price and stock updates still reach it.
 
 ---
 
@@ -424,7 +420,7 @@ flowchart TD
     B -- yes --> C{Is the machine Online?}
     C -- no --> W[Warning: the machine is offline<br/>and will be updated when it comes online]
     C -- yes --> L[Sending the update to the machine...]
-    L --> R{Answer within 60 seconds?}
+    L --> R{Answer within 3 minutes?}
     R -- applied --> OK[The update is live on the machine]
     R -- failed or no answer --> F[The update did not reach the machine<br/>and an alert is raised]
 ```
@@ -435,13 +431,14 @@ flowchart TD
 | --- | --- |
 | Machine online, update sent | `Sending the update to <machine>…` stays on screen while you wait. |
 | The machine applied it | It turns into `The update is live on <machine>.` |
-| The machine reported a failure, or did not answer within 60 seconds | It turns into `The update did not reach <machine>. See Alerts.` |
+| The machine reported a failure, or did not answer within 3 minutes | It turns into `The update did not reach <machine>. See Alerts.` |
 | Machine not online | `<machine> is offline. It will be updated the next time it comes online.` |
 | Nothing changed for the machine (for example, you only changed **Capacity**) | Only `Slot saved.` |
 | The machine has no configuration yet, usually because it has not been activated | Only `Slot saved.` The slot's current values are sent when the machine is activated. |
 
-The 60-second wait runs in your browser tab. If you close the tab or reload, you will not see the result message, but
-the platform still raises an alert if the update fails.
+A machine that is busy with a customer finishes the sale before it answers, which can take up to 2 minutes, so the
+wait is 3 minutes. The wait runs in your browser tab. If you close the tab or reload, you will not see the result
+message, but the platform still raises an alert if the update fails.
 
 ### While an update is pending or the machine is offline
 
@@ -481,8 +478,6 @@ and there is no way to delete it or archive it from the app.
 | Its alerts and connection history | They disappear from [Machine alerts](machine-alerts.md). |
 | Its stored configuration versions | — |
 
-The dialog mentions slots and sales history, but a machine that still has either cannot be deleted at all.
-
 ---
 
 ## Troubleshooting
@@ -491,7 +486,7 @@ The dialog mentions slots and sales history, but a machine that still has either
 | --- | --- |
 | The "forbidden" page with "You do not have access to machines." | Your role lacks `machine:read`. Ask an owner or admin. |
 | The "forbidden" page with "You do not have permission to claim machines." | Your role lacks `machine:write`. |
-| No **Create machine**, **Edit** or **Delete** button | Your role lacks `machine:write`. If only **Delete** is missing, the machine has slots or sales and cannot be deleted. |
+| No **Claim machine**, **Edit** or **Delete** button | Your role lacks `machine:write`. If only **Delete** is missing, the machine has slots or sales and cannot be deleted. |
 | `No machine has that serial number, or the site no longer exists.` | Check the serial number against the label on the machine, and that the site still exists. |
 | `That machine is already claimed. It has to be released before it can be claimed again.` | Another organization has claimed it, or the machine has already been activated (also by you). **New code** stops working once the machine is activated. Contact your platform administrator. |
 | `serial number is required` / `site is required` / `name is required` | Fill in the field. For **Site**, pick an entry from the list; typing alone is not enough. |
@@ -506,11 +501,12 @@ The dialog mentions slots and sales history, but a machine that still has either
 | `Machine not found` – "It has either been deleted, or it belongs to another organization." | The machine was deleted, or the link is for another organization's machine. Switch organization if needed. Click **Back to machines**. |
 | `That request could not be read. Reload the page and try again.` | The page address is damaged. Go back to the list and open the machine again. |
 | `Your session has expired. Sign in again.` | Sign in again. |
+| `This organization does not have an active subscription.` | The subscription lapsed while you had the page open. An owner needs to renew it. See [Account and billing](account-and-billing.md#when-a-subscription-lapses). |
 | `That machine no longer exists.` | Someone deleted it while you had the page open. |
 | `You do not have permission to change machines.` | Your role lacks `machine:write`. |
 | `Check the fields and try again.` | A value was refused. When editing a machine, the chosen site may have been deleted. When editing a slot, the chosen product may have been deleted. |
-| `That machine is in use and cannot be deleted. Archive it instead.` | The machine got slots or a sale after you opened the page. It cannot be deleted. Machines cannot be archived either. |
-| `You do not have permission to change slots.` | Your role lacks `slot:manage`. Viewers see **Edit slot** but cannot save. |
+| `That machine has slots or sales, so it cannot be deleted.` | The machine got slots or a sale after you opened the page. It cannot be deleted. |
+| `You do not have permission to change slots.` | Your role lacks `slot:manage`, for example because it was changed while you had the page open. Reload the page. |
 | `Select a product for this slot.` | Pick a product from the list before saving. |
 | `quantity cannot exceed the capacity` | **Stock** is larger than **Capacity**. Lower one or raise the other. |
 | `The stock does not fit the slot's capacity.` | The slot changed while the dialog was open. Reload and try again. |

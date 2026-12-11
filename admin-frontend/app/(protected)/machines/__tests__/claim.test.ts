@@ -5,7 +5,7 @@ import { claimErrorMessage, formatSetupCode, timeLeftLabel } from "../claim"
 describe("claimErrorMessage", () => {
   it("names the serial number for a 404", () => {
     // The backend answers 404 for an unknown serial AND for a site that does
-    // not belong to the tenant, and HttpError carries no body — so the wording
+    // not belong to the tenant, and the status alone cannot tell them apart — so the wording
     // has to admit both rather than assert the likelier one.
     expect(claimErrorMessage(404)).toBe(
       "No machine has that serial number, or the site no longer exists."
@@ -48,10 +48,19 @@ describe("claimErrorMessage", () => {
     )
   })
 
-  it("throws on a status the endpoint cannot answer", () => {
-    // Same contract as machineWriteErrorMessage: an unhandled status is a bug
-    // to surface, not a string to invent.
-    expect(() => claimErrorMessage(418)).toThrow()
+  it("explains a 402 as a lapsed subscription", () => {
+    // The subscription can lapse mid-session; the backend then answers 402 to
+    // every tenant request, the claim included.
+    expect(claimErrorMessage(402)).toBe(
+      "This organization does not have an active subscription."
+    )
+  })
+
+  it("words any other status as the generic failure rather than throwing", () => {
+    // A throw here would be an unhandled rejection inside the dialog.
+    expect(claimErrorMessage(418)).toBe(
+      "An unexpected error occurred. Please try again."
+    )
   })
 })
 

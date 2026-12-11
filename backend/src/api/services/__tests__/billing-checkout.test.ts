@@ -2,8 +2,11 @@ import { createCheckoutSession } from "@/api/services/billing.service";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { create, getTenantSubscription, claimTrial, releaseTrial } = vi.hoisted(() => ({
+const { create, list, update, expire, getTenantSubscription, claimTrial, releaseTrial } = vi.hoisted(() => ({
   create: vi.fn(),
+  list: vi.fn(),
+  update: vi.fn(),
+  expire: vi.fn(),
   getTenantSubscription: vi.fn(),
   claimTrial: vi.fn(),
   releaseTrial: vi.fn(),
@@ -12,7 +15,7 @@ const { create, getTenantSubscription, claimTrial, releaseTrial } = vi.hoisted((
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
 vi.mock("@/lib/stripe", () => ({
-  stripe: { checkout: { sessions: { create } } },
+  stripe: { checkout: { sessions: { create, list, update, expire } } },
   STRIPE_PRICE_IDS: { monthly: "price_monthly", yearly: "price_yearly" },
 }));
 
@@ -41,6 +44,11 @@ function subscription(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** What `checkout.sessions.list` pages through: Stripe's list is async-iterable. */
+async function* openSessions(...sessions: Record<string, unknown>[]) {
+  yield* sessions;
+}
+
 /** The arguments the last `checkout.sessions.create` was called with. */
 function sentToStripe() {
   return create.mock.calls[0]![0];
@@ -48,11 +56,17 @@ function sentToStripe() {
 
 beforeEach(() => {
   create.mockReset();
+  list.mockReset();
+  update.mockReset();
+  expire.mockReset();
   getTenantSubscription.mockReset();
   claimTrial.mockReset();
   releaseTrial.mockReset();
 
   create.mockResolvedValue({ url: "https://checkout.stripe.com/c/pay/cs_test" });
+  list.mockImplementation(() => openSessions());
+  update.mockResolvedValue({});
+  expire.mockResolvedValue({});
   getTenantSubscription.mockResolvedValue([null, subscription()]);
   claimTrial.mockResolvedValue([null, { trialDays: 30 }]);
   releaseTrial.mockResolvedValue([null, { released: true }]);
@@ -119,6 +133,78 @@ describe("createCheckoutSession — the trial", () => {
     expect(claimTrial).not.toHaveBeenCalled();
   });
 
+  // The owner came back from Stripe without paying and tried again. The trial
+  // the first checkout reserved is theirs to use, not held for a day.
+  it("expires an abandoned checkout and gives its trial to the new one", async () => {
+    list.mockImplementation(() =>
+      openSessions({ id: "cs_old", client_reference_id: TENANT, metadata: { tenantId: TENANT, trialUserId: USER } }),
+    );
+
+    await createCheckoutSession(INPUT);
+
+    expect(expire).toHaveBeenCalledWith("cs_old");
+    expect(releaseTrial).toHaveBeenCalledWith(USER, TENANT);
+    expect(releaseTrial.mock.invocationCallOrder[0]).toBeLessThan(claimTrial.mock.invocationCallOrder[0]!);
+    expect(sentToStripe().subscription_data).toMatchObject({ trial_period_days: 30 });
+  });
+
+  // The expiry webhook arrives after the new checkout has claimed the trial for
+  // the same user and tenant. If the old session still named its trial owner,
+  // that webhook would give the new claim back.
+  it("takes the trial owner off the old session before expiring it", async () => {
+    list.mockImplementation(() =>
+      openSessions({ id: "cs_old", client_reference_id: TENANT, metadata: { tenantId: TENANT, trialUserId: USER } }),
+    );
+
+    await createCheckoutSession(INPUT);
+
+    expect(update).toHaveBeenCalledWith("cs_old", { metadata: { trialUserId: "" } });
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(expire.mock.invocationCallOrder[0]!);
+  });
+
+  it("gives back no trial for an abandoned checkout that claimed none", async () => {
+    list.mockImplementation(() =>
+      openSessions({ id: "cs_old", client_reference_id: TENANT, metadata: { tenantId: TENANT } }),
+    );
+
+    await createCheckoutSession(INPUT);
+
+    expect(expire).toHaveBeenCalledWith("cs_old");
+    expect(update).not.toHaveBeenCalled();
+    expect(releaseTrial).not.toHaveBeenCalled();
+  });
+
+  it("leaves another organization's open checkout alone", async () => {
+    list.mockImplementation(() =>
+      openSessions({
+        id: "cs_other",
+        client_reference_id: "33333333-3333-4333-8333-333333333333",
+        metadata: { trialUserId: USER },
+      }),
+    );
+
+    await createCheckoutSession(INPUT);
+
+    expect(expire).not.toHaveBeenCalled();
+    expect(releaseTrial).not.toHaveBeenCalled();
+  });
+
+  // Stripe refuses to expire a session that was completed a moment ago. Its
+  // trial has started, so the claim must stay and no second checkout opens.
+  it("keeps the claim and opens nothing when the old checkout cannot be expired", async () => {
+    list.mockImplementation(() =>
+      openSessions({ id: "cs_old", client_reference_id: TENANT, metadata: { tenantId: TENANT, trialUserId: USER } }),
+    );
+    expire.mockRejectedValue(new Error("this session is not open"));
+
+    const [error] = await createCheckoutSession(INPUT);
+
+    expect(error?.reason).toBe("STRIPE_ERROR");
+    expect(releaseTrial).not.toHaveBeenCalled();
+    expect(claimTrial).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   // So `checkout.session.expired` knows whose claim to give back. Only when a
   // trial was actually claimed — otherwise expiry would release a claim made
   // by some other checkout.
@@ -167,6 +253,32 @@ describe("createCheckoutSession — the trial", () => {
     await createCheckoutSession(INPUT);
 
     expect(releaseTrial).not.toHaveBeenCalled();
+  });
+});
+
+describe("createCheckoutSession — a subscription that is still running", () => {
+  // A failed payment leaves the Stripe subscription running and owed. A second
+  // checkout would start another subscription next to it, so the owner is sent
+  // to the billing portal instead.
+  it.each(["active", "trialing", "past_due", "unpaid"])("refuses a new checkout while %s", async (status) => {
+    getTenantSubscription.mockResolvedValue([null, subscription({ status, stripeSubscriptionId: "sub_123" })]);
+
+    const [error] = await createCheckoutSession(INPUT);
+
+    expect(error?.reason).toBe("ALREADY_SUBSCRIBED");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  // A subscription that has ended is no obstacle: checking out again is how
+  // the organization comes back. `incomplete` also stands for Stripe's
+  // `incomplete_expired`, which has ended too.
+  it.each(["canceled", "incomplete"])("lets a %s organization check out again", async (status) => {
+    getTenantSubscription.mockResolvedValue([null, subscription({ status, stripeSubscriptionId: "sub_123" })]);
+
+    const [error] = await createCheckoutSession(INPUT);
+
+    expect(error).toBeNull();
+    expect(create).toHaveBeenCalled();
   });
 });
 

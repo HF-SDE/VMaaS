@@ -6,8 +6,8 @@
  *
  * Everything decidable lives in vmaas-coin and vmaas-purchase, which are
  * hardware-free and host-tested. This file is the wiring: it moves values
- * between them and the peripherals, and it owns the ordering rule that the
- * outbox line is durable before RUN is sent.
+ * between them and the peripherals, and it owns the ordering rule that a
+ * sale has room in the outbox before it starts.
  */
 #include <cstdint>
 
@@ -17,11 +17,14 @@
 
 namespace purchase_task
 {
-    /// Load the price table, install the ISR, start the drain task.
+    /// Restore the outbox and the own sales, load the price table, install
+    /// the ISR, start the drain task.
     /// @param dispense_timeout_ms From config.json timings.dispense_timeout_ms;
     ///        how long a paid vend waits for DONE before it is booked Failed. 0 disables.
-    /// @return False when there are no prices, in which case cash is disabled
-    ///         and the firmware behaves as it did before this feature.
+    /// @return False when cash is disabled. Without prices that lasts only
+    ///         until set_prices() delivers the first ones (tick() then starts
+    ///         cash sales); until then the firmware behaves as it did before
+    ///         this feature.
     bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms);
 
     /**
@@ -29,17 +32,19 @@ namespace purchase_task
      *
      * Called from config_sync's task rather than the main loop, which is why
      * the swap is guarded: on_slot_confirmed() reads a price on the main task
-     * and a settled sale copies the currency out of the same struct. @p fresh
-     * is copied, so the caller keeps ownership of it.
+     * and a settled sale copies the currency out of the same struct. The
+     * arguments are copied, so the caller keeps ownership of them.
      *
      * Only prices and the currency go live. The cash calibration that arrives
      * in the same payload - coin pulse values, payment timeout, inhibit - was
      * copied into the CoinAcceptor and Purchase state machines when begin()
      * constructed them, so a change to it takes effect at the next reboot and
      * not before. Anywhere an operator is told the configuration was applied
-     * has to say so.
+     * has to say so. The exception is a machine that booted without prices:
+     * it has no state machines yet, so the next tick() builds them from
+     * @p coin and @p purchase and starts cash sales.
      */
-    void set_prices(const prices::Table &fresh);
+    void set_prices(const prices::Table &fresh, const vmaas::CoinConfig &coin, const vmaas::PurchaseConfig &purchase);
 
     /**
      * @brief Apply a new stock baseline from config_sync.
@@ -95,6 +100,11 @@ namespace purchase_task
      * still happen normally, only the display write is deferred), and
      * clearing it resynchronises the display with whatever purchase_task's
      * state actually is by then.
+     *
+     * Nothing can be dispensed meanwhile and the customer cannot see the
+     * purchase, so turning it on cancels a purchase nobody has paid into
+     * yet, and the coin slot stays blocked (where INHIBIT is wired) until it
+     * is turned off.
      */
     void set_motor_fault(bool fault_on);
 }

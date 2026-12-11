@@ -5,6 +5,7 @@ vi.mock("../alerts.service", () => ({ createAlertService }));
 
 import {
   CONFIGURATION_ALERT_PREFIX,
+  PRICE_RESULT_TIMEOUT_MS,
   reportConfigurationResultService,
   watchPriceCommand,
 } from "../configuration-sync.service";
@@ -24,7 +25,10 @@ const alertRow = { id: "a-1", type: "error", machineId: MACHINE, machineName: "L
 
 beforeEach(() => {
   createAlertService.mockReset();
-  createAlertService.mockImplementation(async (input: { message: string }) => [null, { ...alertRow, message: input.message }]);
+  createAlertService.mockImplementation(async (input: { message: string }) => [
+    null,
+    { ...alertRow, message: input.message },
+  ]);
 });
 
 function fakeDb(options: { machineStatus?: string; commandStatus?: string } = {}) {
@@ -76,9 +80,7 @@ describe("reportConfigurationResultService", () => {
 
     const created = createAlertService.mock.calls[0][0];
     expect(created).toMatchObject({ machineId: MACHINE, type: "error" });
-    expect(created.message).toBe(
-      `${CONFIGURATION_ALERT_PREFIX}: v4 prices applied, wiring rejected (no reply)`,
-    );
+    expect(created.message).toBe(`${CONFIGURATION_ALERT_PREFIX}: v4 prices applied, wiring rejected (no reply)`);
     const types = broadcast.mock.calls.map((c) => c[1].type);
     expect(types).toEqual(["configuration.result", "alert.created"]);
     expect(db.securityAlert.updateMany).not.toHaveBeenCalled();
@@ -118,6 +120,22 @@ describe("watchPriceCommand", () => {
       `${CONFIGURATION_ALERT_PREFIX}: no answer from the machine within 60 s`,
     );
     expect(broadcast.mock.calls.map((c) => c[1].type)).toEqual(["alert.created"]);
+  });
+
+  // A busy machine finishes the sale before it applies the wiring, and the
+  // firmware gives that up to 120 s (Main-Controller `wiring_result_timeout_ms`).
+  it("by default waits longer than the firmware's 120 s for an idle machine", async () => {
+    const db = fakeDb({ machineStatus: "online", commandStatus: "sent" });
+    const broadcast = vi.fn();
+
+    watchPriceCommand(db as never, broadcast, { tenantId: TENANT, machineId: MACHINE, commandId: "cfg-1" });
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(createAlertService).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(PRICE_RESULT_TIMEOUT_MS - 120_000);
+    expect(createAlertService.mock.calls[0][0].message).toBe(
+      `${CONFIGURATION_ALERT_PREFIX}: no answer from the machine within ${PRICE_RESULT_TIMEOUT_MS / 1000} s`,
+    );
   });
 
   it("stays quiet once the machine has answered", async () => {

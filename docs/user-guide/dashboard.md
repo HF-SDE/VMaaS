@@ -35,8 +35,8 @@ permissions. A section you may not see is left out. You get no error message.
 ## Open the dashboard
 
 Click **Dashboard** at the top of the sidebar. The page is titled **Overview**.
-You also get here from the **Hjem** link at the start of the breadcrumb trail,
-and from the **Tilbage til oversigten** button on the access-denied page.
+You also get here from the **Home** link at the start of the breadcrumb trail,
+and from the **Back to dashboard** button on the access-denied page.
 
 ![The dashboard](images/dashboard.png)
 
@@ -172,9 +172,8 @@ Good to know:
   resolved alert.
 - Resolving does nothing on the machine itself. Fix the cause first, then
   resolve.
-- **Offline** alerts are not resolved automatically when the machine comes back
-  online. Check that the machine is online again, then resolve the alert
-  yourself.
+- **Offline** alerts resolve themselves when the machine connects again. You
+  only need to resolve one yourself if you want it gone before that.
 - **Error** alerts about a configuration update resolve themselves the next
   time an update reaches the machine. See
   [Machine alerts](machine-alerts.md#alert-types).
@@ -280,7 +279,7 @@ How to read and use it:
 - A sale on its own is shown as a small dot. Click it to see the product, the
   price, "*machine* · *site*" and the date and time of the sale. Close the box
   with its **×** button.
-- "Deleted product" in that box means no product is recorded for the sale, for
+- "No product" in that box means no product is recorded for the sale, for
   example because the slot had no product assigned when the machine sold from
   it.
 
@@ -327,7 +326,7 @@ switch organization, the app opens a new connection for that organization.
 | The figures do not change | The dashboard does not update by itself. Reload the page. |
 | **Revenue today** does not match the **Sales** page filtered to today | The dashboard counts days in UTC. The **Sales** page uses your computer's own time. Between midnight and 01:00 (02:00 in summer) the two can differ. |
 | A machine is counted as "never seen" | It has never connected to the platform. Finish its setup. See [First-time machine setup](../guides/first-time-setup.md). |
-| A machine stays in **Needs service** | It is offline. The figure changes when the machine connects again. Check its power and network. Its **Offline** alert stays open until you resolve it. |
+| A machine stays in **Needs service** | It is offline. The figure changes when the machine connects again. Check its power and network. Its **Offline** alert closes by itself once it is back. |
 | **Slots to restock** shows 50 | The list stops at 50 slots. There may be more. Restock the emptiest first. |
 | The map shows fewer sales than the revenue figures | Some sales are at sites with no location. Pick the site's address in the address search. See [Sites](sites.md). |
 | You are sent to a billing page instead of the dashboard | Your organization has no active subscription. See [Getting started](getting-started.md). |

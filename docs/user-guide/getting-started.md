@@ -138,7 +138,7 @@ app yet.
 | Field | Required | Rules/limits | Notes |
 | --- | --- | --- | --- |
 | **Email** | Yes | A valid email address. | |
-| **Password** | Yes | At least 6 characters before the form will send it. | Your real password is at least 8 characters. |
+| **Password** | Yes | — | |
 
 After signing in you go to the dashboard — or wherever
 [the checks above](#how-vmaas-decides-where-to-send-you) send you — or back to
@@ -204,8 +204,7 @@ own." and lists them first, with **OR** between the invitations and the form.
 
 | Field | Required | Rules/limits | Notes |
 | --- | --- | --- | --- |
-| **Organization name** | Yes | At least 1 character; a name of only spaces is refused. | Shown in the organization switcher and on invitations. |
-| **Description (optional)** | No | — | Not saved: the description is not stored anywhere at the moment. |
+| **Organization name** | Yes | At least 1 character that is not a space. Spaces at the start and end are removed. | Shown in the organization switcher and on invitations. |
 
 **What happens next**
 
@@ -249,7 +248,11 @@ get.
   the organization's subscription is active, or to the
   [locked page](#when-your-organization-is-locked) if it is not (the Billing
   page, if you were invited as an owner).
-- Click **Decline** to turn it down. The invitation disappears from the list.
+- Click **Decline** to turn it down. A `Declined the invitation to <organization>.`
+  toast confirms it, and the invitation disappears from the list.
+
+If joining or declining fails, a toast says why — see
+[Troubleshooting](#troubleshooting).
 
 Expired invitations are not listed. Once you have an organization open you no
 longer see this page, so accept further invitations from the link in the email.
@@ -363,18 +366,15 @@ free trial, before you confirm.
   seconds. The plan buttons are hidden meanwhile, so you cannot pay twice by
   accident.
 - If you left Stripe's page without paying, the Billing page says "Checkout was
-  canceled. Nothing has been charged." and shows the plans again.
+  canceled. Nothing has been charged." and shows the plans again. Choosing a plan
+  again starts a new checkout that replaces the one you left, and includes the
+  free trial if you are entitled to it. The page you left on Stripe stops
+  working.
 
-**Gotchas**
-
-- If you leave Stripe's page without paying and start checkout again straight
-  away, the new checkout does not include the free trial. The trial is held by the
-  abandoned checkout until Stripe expires it (normally 24 hours later), and then
-  becomes available again.
-- If nothing happens when you click a plan, checkout could not be opened. This
-  page does not show the reason. The usual causes: you are not an owner, the
-  organization already has an active subscription, or Stripe could not be
-  reached. Reload the page and try again.
+If checkout cannot be opened, a toast says why:
+`Only an owner can change billing for this organization.`,
+`This organization already has a subscription.` or
+`Could not open checkout. Please try again.`
 
 ### Billing statuses
 
@@ -389,9 +389,11 @@ free trial, before you confirm.
 | **Canceled** | "This subscription was canceled. Choose a plan to restore access." |
 | **Incomplete** | "Checkout was never completed. Start again to unlock access." |
 
-For **Past due** and **Unpaid**, fix the card on file with **Manage subscription**
-on the Account page rather than choosing a new plan — see
-[Account and billing](account-and-billing.md#when-a-subscription-lapses).
+For **Past due** and **Unpaid**, the subscription is still running on Stripe, so
+the page shows **Manage subscription** instead of the plans. It takes you to
+Stripe's portal, where you update the card and pay what is owed — see
+[Account and billing](account-and-billing.md#when-a-subscription-lapses). The same
+happens right after a trial ends, until Stripe confirms the first payment.
 
 If the page says **We could not check this organization's subscription** — "This
 is usually temporary. Please try again in a moment." — VMaaS could not read the
@@ -421,8 +423,8 @@ What you can do:
 - **Switch organization** — shown if you belong to other organizations. It closes
   the locked organization and takes you to
   [Choose an organization](#choose-an-organization).
-- **Account settings** — opens your Account page, where you can edit your profile
-  or sign out.
+- **Account settings** — opens your Account page, where you can edit your profile.
+- **Sign out** — under the card.
 - Wait for an owner to pay. As soon as they have, opening any page takes you into
   the app again.
 
@@ -459,10 +461,10 @@ your account menu. In between, the navigation:
   visible item is shown as a single link with the group's name.
 - All default roles have the read permissions for Sales, Machines, Products,
   Sites and Machine alerts. If a custom role lacks one, the item is still in the
-  sidebar, but opening it shows the access-denied page (**Adgang nægtet**) — see
+  sidebar, but opening it shows the access-denied page (**Access denied**) — see
   [Users and roles](users-and-roles.md).
 - **Management** and **Access** are groups. Click a group's name to fold it in or
-  out. Groups start unfolded each time the page loads.
+  out. VMaaS remembers which groups you folded, in this browser.
 - The page you are on is highlighted.
 
 ### The Trial badge
@@ -488,13 +490,13 @@ name with a generated picture. It is hidden if you belong to no organization.
   go back to the list.
 - If the new organization has no active subscription, you are sent to its Billing
   page (owners) or its locked page (everyone else).
-- If the switch fails, the page reloads and the old organization stays open.
+- If the switch fails, a toast says why and the old organization stays open.
 - Super admins see every organization on the platform in this list.
 
 ### Breadcrumbs
 
-The header shows where you are, starting with **Hjem** (the dashboard), then one
-crumb per part of the page's address — for example **Hjem › Machines › Alerts**.
+The header shows where you are, starting with **Home** (the dashboard), then one
+crumb per part of the page's address — for example **Home › Machines › Alerts**.
 Click any crumb except the last to go there. On a detail page the last crumb is
 the item's ID.
 
@@ -503,7 +505,8 @@ the item's ID.
 - Click the panel icon at the left end of the header, press **Ctrl+B**
   (**⌘+B** on a Mac), or click the thin strip along the sidebar's right edge.
   Do the same again to bring it back.
-- The sidebar opens again when you reload the page.
+- VMaaS remembers whether the sidebar is collapsed, in this browser, so it stays
+  that way when you reload the page or come back later.
 - On a narrow screen (under 768 pixels wide) the sidebar is hidden and slides in
   over the page when you click the panel icon.
 
@@ -516,13 +519,12 @@ email. Click it to open the menu:
 
 | Item | Does |
 | --- | --- |
-| **Min konto** | Heading only. |
-| **Konto** | Opens your [Account page](account-and-billing.md). |
-| **Log ud** | Signs you out and takes you to the login page. |
+| **My account** | Heading only. |
+| **Account** | Opens your [Account page](account-and-billing.md). |
+| **Sign out** | Signs you out and takes you to the login page. |
 
-The Get started, Choose an organization and Billing pages have no account menu.
-To sign out from there, add `/account` to your VMaaS address to open the Account
-page, and use **Log ud** in the sidebar.
+The Get started, Choose an organization, invitation and Billing pages have no
+sidebar. They have a **Sign out** button under the page's card instead.
 
 ### Light and dark theme
 
@@ -548,7 +550,7 @@ the update.
 | --- | --- |
 | `Sending the update to <machine>…` | The machine is online and the update is on its way. |
 | `The update is live on <machine>.` | The machine confirmed it. |
-| `The update did not reach <machine>. See Alerts.` | The machine refused it, or did not answer within 60 seconds. An alert is raised — see [Machine alerts](machine-alerts.md). |
+| `The update did not reach <machine>. See Alerts.` | The machine refused it, or did not answer within 3 minutes. An alert is raised — see [Machine alerts](machine-alerts.md). |
 | `<machine> is offline. It will be updated the next time it comes online.` | Nothing to do; it catches up when it reconnects. |
 | `<n> machines are offline. They will be updated the next time they come online.` | The same, for several machines at once. |
 
@@ -565,7 +567,7 @@ There is no notification counter in the sidebar.
 | What you see | What it means / what to do |
 | --- | --- |
 | `Invalid email or password` | The email or password is wrong. Check both, or use **Forgot your password?** |
-| `Password must be at least 6 characters` on the login page | The form will not send a password that short. Your password is at least 8 characters. |
+| `Password is required` on the login page | Enter your password. |
 | `User already exists. Use another email.` when signing up | That address already has an account. Sign in instead, or reset the password. |
 | `Too many requests. Please try again later.` | Too many attempts in a short time. Wait a few seconds and try again. |
 | Nothing happens when you click **Sign up with GitHub** | GitHub sign-in is not turned on for your VMaaS installation. Sign up with the form. |
@@ -573,20 +575,25 @@ There is no notification counter in the sidebar.
 | No password reset email | Check spam, and that you typed the address you signed up with. The page never says whether an account exists. |
 | `The link has expired or is invalid. Request a new link.` or **Invalid link** | The reset link is over an hour old or was already used. Click **Request a new link**. |
 | `The passwords do not match.` / `The password must be at least 8 characters.` | Fix the new password and try again. |
-| `Title is required` under **Organization name** | Enter a name for the organization. |
-| Nothing happens after **Create organization**, **Join**, **Decline** or a plan button | The action failed. The Get started, Choose an organization and Billing pages do not show error messages. Reload the page and try again; if it keeps failing, the service may be unavailable. |
+| `Organization name is required` under **Organization name** | Enter a name for the organization. A name of only spaces does not count. |
+| `Could not create the organization. Please try again.` | A temporary problem. Try again; if it keeps failing, the service may be unavailable. |
+| `That invitation was sent to a different email address.` | You are signed in with another address. Sign out and sign in with the invited one. |
+| `That invitation no longer exists.` or `That invitation has already been used or has expired.` | The invitation was withdrawn, declined, used or has expired. Ask an owner or admin to invite you again. |
+| `Something went wrong. Please try again.` after **Join** or **Decline** | A temporary problem. Try again. |
+| `This organization already has a subscription.` after choosing a plan | The subscription is still running. Reload the Billing page; use **Manage subscription** if it is past due or unpaid. |
+| `Could not open checkout. Please try again.` | Stripe could not be reached. Try again in a moment. |
 | **This invitation is for a different account** | You are signed in with another email address. Click **Sign in as …** and use the invited address. |
 | **Invitation expired** | Invitations last 7 days. Ask an owner or admin of the organization to invite you again. |
 | You signed up from an invitation, but it is not on **Get started** | You signed up with a different email address than the one invited, or the invitation has expired. |
 | You cannot find a way to create a second organization | Creating an organization is only offered when no organization is open. |
 | **Confirming your payment** never finishes, then **This is taking longer than expected** | Stripe has not confirmed the payment yet. Your payment is not lost. Click **Check again**; contact support if it does not clear. Do not pay again. |
-| Stripe's page shows no free trial | You or this organization already had a trial, or you abandoned a checkout less than about 24 hours ago. |
+| Stripe's page shows no free trial | You or this organization already had a trial. |
 | **We could not check this organization's subscription** | A temporary problem reading the billing state. Click **Try again**. |
-| The Billing page says **Trial** but you cannot get into the app | The trial has just ended and Stripe has not yet confirmed the first payment. Wait a minute and reload. Do not choose a plan again. |
+| The Billing page says **Trial** but you cannot get into the app | The trial has just ended and Stripe has not yet confirmed the first payment. Wait a minute and reload. The plans are not offered meanwhile, so you cannot pay twice. |
 | ***organization* is locked** | The organization has no active subscription and only an owner can fix it. Contact an owner, or use **Switch organization**. |
-| The page reloads but the organization did not change | The switch failed — for example because you were removed from that organization. Try again or reload. |
+| `You are no longer a member of that organization.`, `Could not open that organization. Please try again.` or `Could not switch organization. Please try again.` | Opening the organization failed, and nothing changed. Reload the page to update the list, or try again. |
 | You were sent to the login page after clicking a link | You were signed out (7 days without use, a password change or reset). Sign in, then open the link again. |
-| **Adgang nægtet** | Your role lacks the permission for that page. See [Users and roles](users-and-roles.md). |
+| **Access denied** | Your role lacks the permission for that page. See [Users and roles](users-and-roles.md). |
 | **Something went wrong** — "We could not load this page. The service may be briefly unavailable — trying again often resolves it." | Click **Try again**, or **Back to overview**. If it keeps happening, report the **Reference** code shown on the page. |
 | **Something went wrong** — "The application failed to load. Please try again." | The whole app failed to load. Click **Try again**; report the **Reference** code if it persists. |
 

@@ -5,12 +5,13 @@ import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 
 import { requirePermission } from "@/lib/dal"
 import { fetchData } from "@/lib/data/data-fetch"
+import type { FetchError } from "@/lib/data/fetch-helpers"
 
-import { err, HttpError, ok, Result } from "@vmaas/shared/lib/error-handling"
+import { err, ok, Result } from "@vmaas/shared/lib/error-handling"
 
 const NO_WRITE_ACCESS = "You do not have permission to change members."
 
-export type RemoveMemberResult = Result<HttpError, unknown>
+export type RemoveMemberResult = Result<FetchError, unknown>
 
 /**
  * Removes a member from the **active** tenant.

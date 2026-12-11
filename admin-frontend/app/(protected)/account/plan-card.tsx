@@ -50,12 +50,29 @@ function formatDate(iso: string): string {
  */
 export function PlanCard({
   subscription,
+  hasOrganization,
 }: {
   subscription: SessionSubscription | null
+  /** Whether an organization is open. The Account page is reachable without
+   *  one, and then there is no plan to show rather than one that failed. */
+  hasOrganization: boolean
 }) {
-  // `null` is "the lookup failed", never "not subscribed" — that is the
-  // `pending` status. Saying "no plan" here would tell a paying owner their
-  // subscription had vanished.
+  if (!hasOrganization) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Current plan</CardTitle>
+          <CardDescription>
+            No organization is open, so there is no plan to show.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  // With an organization open, `null` is "the lookup failed", never "not
+  // subscribed" — that is the `pending` status. Saying "no plan" here would
+  // tell a paying owner their subscription had vanished.
   if (!subscription) {
     return (
       <Card>

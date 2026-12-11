@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { createSavePayload } from "../save-payload"
 import { stepsPerVendError } from "../steps-per-vend"
 import type { Layout } from "../types"
-import { layoutFromSlots } from "../layout-math"
+import { layoutFromSlots, nextSlotNumber } from "../layout-math"
 
 const layout: Layout = {
   columns: 2,
@@ -55,5 +55,23 @@ describe("layoutFromSlots", () => {
   it("carries stepsPerVend for an empty and a populated layout", () => {
     expect(layoutFromSlots([], 3200).stepsPerVend).toBe(3200)
     expect(layoutFromSlots(layout.slots, 6400).stepsPerVend).toBe(6400)
+  })
+})
+
+describe("nextSlotNumber", () => {
+  const withNumbers = (numbers: number[]) =>
+    numbers.map((slotNumber) => ({ ...layout.slots[0], slotNumber }))
+
+  it("starts at 1 and reuses a deleted slot's number", () => {
+    expect(nextSlotNumber([])).toBe(1)
+    expect(nextSlotNumber(withNumbers([1, 2, 3]))).toBe(4)
+    expect(nextSlotNumber(withNumbers([1, 3, 4]))).toBe(2)
+  })
+
+  // prices.h only prices slots 1-32, so a 33rd slot could never be sold
+  it("gives no number once 1-32 are all taken", () => {
+    const all = Array.from({ length: 32 }, (_, index) => index + 1)
+    expect(nextSlotNumber(withNumbers(all))).toBeNull()
+    expect(nextSlotNumber(withNumbers(all.filter((n) => n !== 32)))).toBe(32)
   })
 })

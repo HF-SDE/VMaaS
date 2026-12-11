@@ -22,7 +22,7 @@ earned.
   sent to the billing pages instead (see [Getting started](getting-started.md)).
   Super admins are not affected.
 - **Sales** is always listed in the sidebar. If you open it without
-  `sale:read`, you land on the access-denied page (**Adgang nægtet**) with the
+  `sale:read`, you land on the access-denied page (**Access denied**) with the
   message "You do not have access to sales.".
 - The product, machine and site names in the table link to their own pages.
   Those pages need `product:read`, `machine:read` and `site:read`.
@@ -95,7 +95,7 @@ Amounts are shown in Danish kroner, for example "1.234,50 kr.".
 | Column | What it shows | Shown by default |
 | --- | --- | --- |
 | **Date** | When the platform recorded the sale, for example "11. dec. 2026, 13.05". | Yes |
-| **Product** | The product sold. Click it to open the product. "Deleted product" in grey italics means no product is recorded for the sale, for example because the slot had no product assigned when the machine sold from it. | Yes |
+| **Product** | The product sold. Click it to open the product. "No product" in grey italics means no product is recorded for the sale, for example because the slot had no product assigned when the machine sold from it. | Yes |
 | **Price** | The price the machine charged. | Yes |
 | **Status** | **Completed**, **Failed**, **Pending** or **Refunded**. See [Sale statuses](#sale-statuses). | Yes |
 | **Machine** | The machine that made the sale. Click it to open the machine. | Yes |
@@ -195,16 +195,16 @@ there for sales that have that status. Nothing in the app sets it today.
 
 | What you see | What it means / what to do |
 | --- | --- |
-| **Adgang nægtet** with "You do not have access to sales." | Your role does not have `sale:read`. Ask an owner or admin. |
+| **Access denied** with "You do not have access to sales." | Your role does not have `sale:read`. Ask an owner or admin. |
 | "Could not load sales: …" | The sales could not be loaded. Reload the page. If it keeps happening, report the text after "Could not load sales:". |
 | "No results." | No sale matches your search and filters. Click **Reset**. |
 | A sale you expect is missing | The page shows sales as they were when you opened it. Reload the page. If the machine was offline, the sale arrives when it is back online. |
-| "Deleted product" in the **Product** column | No product is recorded for the sale, for example because the slot had no product when it sold. The sale still counts in the revenue if it is completed. |
+| "No product" in the **Product** column | No product is recorded for the sale, for example because the slot had no product when it sold. The sale still counts in the revenue if it is completed. |
 | **Date** and **Completed** are far apart | The machine sent the sale later, usually because it was offline. **Completed** is when the sale happened. |
 | A machine or site is missing from the filter lists | The lists only hold machines and sites that have at least one sale. When a site is picked, the machine list only holds that site's machines. |
 | **Revenue** here does not match **Revenue today** on the dashboard | The dashboard counts days in UTC. This page uses your computer's own time. They can differ around midnight. |
 | Your column choice is gone | Column choices are saved per browser. On another computer or browser you start with the default columns. |
-| Clicking a product, machine or site leads to **Adgang nægtet** | Your role cannot open that page. You need `product:read`, `machine:read` or `site:read`. |
+| Clicking a product, machine or site leads to **Access denied** | Your role cannot open that page. You need `product:read`, `machine:read` or `site:read`. |
 | You are looking for a refund button | There is none. See [Refunds](#refunds). |
 
 ---

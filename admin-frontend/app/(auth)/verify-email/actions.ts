@@ -11,12 +11,14 @@ export async function resendVerificationEmail(
       callbackURL: "/",
     })
     if (error) {
-      return error.message ?? "Noget gik galt. Prøv igen."
+      return error.message ?? "Something went wrong. Please try again."
     }
     return null
   } catch (err: unknown) {
     const message =
-      err instanceof Error ? err.message : "Noget gik galt. Prøv igen."
+      err instanceof Error
+        ? err.message
+        : "Something went wrong. Please try again."
     return message
   }
 }

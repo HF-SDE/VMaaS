@@ -65,11 +65,11 @@ guide that explains it.
 | **Management** > **Machines** | Machine list and machine pages | `machine:read` | [Machines](machines.md) |
 | **Management** > **Products** | Product list and product pages | `product:read` | [Products](products.md) |
 | **Management** > **Sites** | Site list and site pages | `site:read` | [Sites](sites.md) |
-| **Management** > **Machine alerts** | The alert log | `alert:read` and `machine:read` | [Machine alerts](machine-alerts.md) |
+| **Management** > **Machine alerts** | The alert log | `alert:read` (the **Go to machines** button also needs `machine:read`) | [Machine alerts](machine-alerts.md) |
 | **Access** > **Users** | Members of the organization | `user:view` | [Users and roles](users-and-roles.md#the-members-page) |
 | **Access** > **Roles** | Roles and their permissions | `role:view` | [Users and roles](users-and-roles.md#the-roles-page) |
 | **Super admin** | Set up machines and the slot layout editor | Platform super admin | [Super admin](super-admin.md) |
-| Account menu > **Konto** | Your profile, plan and invoices | Signed in | [Account and billing](account-and-billing.md) |
+| Account menu > **Account** | Your profile, plan and invoices | Signed in | [Account and billing](account-and-billing.md) |
 
 All pages except **Account** also need an active subscription or a running trial. Platform super admins are never
 stopped by the subscription check.

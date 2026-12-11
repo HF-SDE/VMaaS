@@ -75,8 +75,8 @@ in your organization is in the list.
 
 Click a sortable column header to sort by it. The first click sorts ascending
 (A–Z, oldest first). Click again to reverse. An arrow next to the header shows
-the current direction. The list is sorted by **Created** until you pick another
-column.
+the current direction. The list is sorted by **Created**, newest first, until you
+pick another column.
 
 ### Pagination
 
@@ -167,7 +167,7 @@ is not a user account and gets no messages from the app.
 | **Address line 1** | No | Free text. | Placeholder "Kullinggade 6A". |
 | **Postal code** | No | Free text. | Placeholder "5700". |
 | **City** | No | Free text. | Placeholder "Svendborg". |
-| **Country code** | No | Exactly 2 characters if filled in, e.g. `DK`. | Placeholder "DK". Lower case is turned into upper case when saved. |
+| **Country code** | No | Exactly 2 letters if filled in, e.g. `DK`. | Placeholder "DK". Lower case is turned into upper case when saved. |
 
 Under the search box: "Picking a result fills in the fields below and drops a
 pin. You can also type them yourself." If the site has a pin, a map with the pin
@@ -205,7 +205,7 @@ Errors appear under a field as soon as you type something invalid:
 | --- | --- |
 | `name is required` | **Name*** is empty or only spaces. |
 | `contact email must be an email address` | **Contact email** is not a valid email address. |
-| `country code must be two letters, e.g. DK` | **Country code** is not exactly 2 characters. |
+| `country code must be two letters, e.g. DK` | **Country code** is not exactly 2 letters. |
 
 All text fields have spaces at the start and end removed when saved. Fields you
 leave empty are saved as empty.
@@ -395,6 +395,7 @@ flowchart TD
 | "That request could not be read. Reload the page and try again." on a site page | The link or address is broken, for example a cut-off ID. Open the site from the list. |
 | "Check the fields and try again." | The server rejected the values. Check the name, email and country code. |
 | "Your session has expired. Sign in again." | Sign in again. |
+| "This organization does not have an active subscription." | The subscription lapsed while you had the page open. An owner needs to renew it. See [Account and billing](account-and-billing.md#when-a-subscription-lapses). |
 | "An unexpected error occurred. Please try again." | Something failed on the server. Try again. If it persists, contact your administrator. |
 | **Next** is greyed out | The current step has an error, or the name is empty. Fix the field shown in red. |
 | The later step tabs cannot be clicked | An earlier step has an error. On a new site, type a name first. |
@@ -404,7 +405,6 @@ flowchart TD
 | The site has an address but no map | The address was typed by hand. Pick a suggestion in the address search to add a pin. |
 | The country code field stayed empty after picking a suggestion | The suggestion had no two-letter country code. Type it yourself, e.g. `DK`. |
 | The map area stays grey or empty | The map images could not be loaded. Check your internet connection and reload. |
-| When you first open the list, the order looks wrong or sites repeat or skip between pages | On first load the list comes up oldest-first while the arrow on **Created** points to newest-first; the next pages are newest-first. Click **Created** (or another header) to set the sort explicitly. |
 
 ---
 

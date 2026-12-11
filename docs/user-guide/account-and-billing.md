@@ -5,7 +5,7 @@ password — and where an owner sees and manages the open organization's
 subscription, payment method and invoices.
 
 Open it from the account menu at the bottom of the sidebar: click your name, then
-**Konto**. While your organization is on a trial, the **Trial** badge at the top of
+**Account**. While your organization is on a trial, the **Trial** badge at the top of
 the sidebar also opens it.
 
 ---
@@ -145,10 +145,11 @@ ends; the **Access ends** row is what tells you it will not renew.
 The card can lag up to a minute behind Stripe. If you have just paid, cancelled or
 changed something on Stripe's pages, reload after a moment.
 
-If the card says **Current plan** — "Your billing state could not be loaded. Please
-refresh the page." — VMaaS could not read the billing state, or you have no
-organization open. Reload the page; if you have no organization, there is no plan
-to show.
+If you have no organization open, the card says **Current plan** — "No
+organization is open, so there is no plan to show."
+
+If it says **Current plan** — "Your billing state could not be loaded. Please
+refresh the page." — VMaaS could not read the billing state. Reload the page.
 
 ---
 
@@ -182,7 +183,8 @@ Changes you make in the portal reach VMaaS automatically within a few seconds.
 ## Change your plan
 
 Switching between **Monthly** and **Yearly** is not available in the app. An
-organization that already has an active subscription cannot start a second one.
+organization whose subscription is still running — also while it is **Past due**
+or **Unpaid** — cannot start a second one.
 If the Stripe portal offers a plan change (see above), you can do it there.
 
 ---
@@ -200,13 +202,18 @@ page, and the app has no link to it.
 2. Check that the organization named under **Billing** is the one you want to
    cancel.
 3. Click **Cancel subscription**.
+4. A dialog asks **Cancel the subscription?** — "It will not renew. *organization*
+   keeps access until *date*; after that, the application is locked until an owner
+   chooses a plan again." Click **Cancel subscription** to confirm, or
+   **Keep subscription** to leave it as it is.
 
 The button is only there for owners, and only while the status is **Active** or
 **Trial** and the subscription is not already cancelled.
 
 **What happens next**
 
-- There is no confirmation step — one click cancels.
+- A `Subscription canceled. Access continues until the end of the paid period.`
+  toast confirms it.
 - The status changes to **Ending**: "This subscription is canceled and will not
   renew. Access continues until the end of the period you have paid for." The
   **Renews** date becomes **Access ends**, here and on the Account page.
@@ -284,7 +291,8 @@ status is **Past due**, **Unpaid**, **Canceled**, **Incomplete** or **Not starte
 
 - **Owners** are sent to the **Billing** page every time they open a page in the
   app. It explains the status and, except while a checkout is being confirmed,
-  offers **Choose a plan**.
+  offers **Choose a plan** — or, for **Past due** and **Unpaid**,
+  **Manage subscription**.
 - **Everyone else** is sent to the locked page: ***organization* is locked**. They
   cannot pay; they can only ask an owner, switch to another organization, or open
   **Account settings**. See
@@ -304,7 +312,7 @@ status is **Past due**, **Unpaid**, **Canceled**, **Incomplete** or **Not starte
 
 | Status | What to do |
 | --- | --- |
-| **Past due** or **Unpaid** | Update the card: open the Account page (add `/account` to your VMaaS address — the Billing page has no link to it), go to **Subscription** and click **Manage subscription**. Access returns as soon as Stripe reports the subscription as paid. Do not use **Choose a plan** for this — it starts a second subscription next to the one that is still owed. |
+| **Past due** or **Unpaid** | On the Billing page, click **Manage subscription** (it is also on the Account page's **Subscription** tab). On Stripe's portal, update the card and pay what is owed. Access returns as soon as Stripe reports the subscription as paid. **Choose a plan** is not offered, because the subscription that is owed is still running. |
 | **Canceled** or **Incomplete** | On the Billing page, choose **Monthly** or **Yearly** and complete checkout. If this organization (or you) already had a free trial, there is no new one and you pay from the first day. |
 | **Not started** | Choose a plan on the Billing page. A free trial is included if neither you nor this organization has had one. |
 
@@ -331,10 +339,11 @@ they just open any page again.
 | "Only an owner can view the billing history for this organization." | Invoices are for owners only. |
 | "Could not load your invoices. Please try again." | Stripe could not be reached, or no organization is open. Reload the page. |
 | "You have no invoices yet." | No invoice has been paid yet — normal before the organization's first checkout. |
-| **Current plan** — "Your billing state could not be loaded. Please refresh the page." | Reload the page. If you have no organization open, there is no plan to show. |
+| **Current plan** — "No organization is open, so there is no plan to show." | You have no organization open. Create or choose one — see [Getting started](getting-started.md#create-your-organization). |
+| **Current plan** — "Your billing state could not be loaded. Please refresh the page." | A temporary problem. Reload the page. |
 | **No plan yet** while the status is **Active** | Stripe is billing a price VMaaS does not recognise. Contact whoever runs your VMaaS installation. |
 | The plan card still shows the old state after paying or cancelling | It can lag up to a minute. Reload. |
-| Nothing happens when you click **Cancel subscription** | The cancellation failed; the Billing page does not show error messages. Reload and try again. If the status already shows **Ending**, it worked. |
+| `Could not cancel the subscription. Please try again.` | The cancellation failed. Try again. If the status already shows **Ending**, it worked. |
 | You cannot find **Cancel subscription** | It is on the Billing page (add `/billing` to your VMaaS address), shown only to owners, and only while the subscription is **Active** or **Trial** and not already cancelled. |
 | You want to undo a cancellation | Not available in the app. Subscribe again from the Billing page after **Access ends**. |
 

@@ -9,8 +9,9 @@
  * power cut is a local problem: begin() discards it and the rest of the queue
  * survives.
  *
- * append() returns only once the bytes are durable. Nothing may send RUN
- * before it has.
+ * append() returns only once the bytes are durable. A sale is appended once
+ * the motor has answered, since its status is not known before, so
+ * purchase_task checks has_room() before it starts one.
  *
  * Thread safety: begin() must run once, before any other call, from a single
  * task at startup - it creates the internal lock. After that, append(),
@@ -32,7 +33,8 @@ namespace outbox
     /// accepts can never be one this queue refuses.
     constexpr size_t MAX_LINE = 600;
     /// Hard cap on the queue file. Past this, append() refuses rather than
-    /// overwrite history, and the caller must refuse the sale.
+    /// overwrite history, so the caller must refuse the sale before it
+    /// starts: see has_room().
     constexpr size_t MAX_BYTES = 64 * 1024;
 
     /// Mount check, sequence counter restore, and partial-line recovery.
@@ -41,6 +43,11 @@ namespace outbox
 
     /// Append one line durably. ESP_ERR_NO_MEM when the cap is reached.
     esp_err_t append(const char *line);
+
+    /// True while one more line of up to MAX_LINE fits under MAX_BYTES.
+    /// purchase_task is the only writer and settles one sale at a time, so a
+    /// purchase that saw true before it started can always append its sale.
+    bool has_room();
 
     /// Copy the oldest line into @p buf. False when the queue is empty, or
     /// when the oldest line does not fit in @p buf (never returns a

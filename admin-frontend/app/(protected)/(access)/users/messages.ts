@@ -1,3 +1,5 @@
+import type { FetchError } from "@/lib/data/fetch-helpers"
+
 export function membersErrorMessage(status: number): string {
   switch (status) {
     case 401:
@@ -15,6 +17,31 @@ export function membersErrorMessage(status: number): string {
       return "An unexpected error occurred. Please try again."
     default:
       throw new Error(`Unexpected error - status: ${status}`)
+  }
+}
+
+/**
+ * Wording for a failed role change or removal.
+ *
+ * The backend's own message is shown when it sent one: the refusals that matter
+ * here (the last owner, a role deleted since the page loaded) are rules only it
+ * knows, and a status alone cannot name them. Sign-in and permission failures
+ * keep this file's wording, which says what to do about them.
+ */
+export function memberWriteErrorMessage({
+  status,
+  message,
+}: FetchError): string {
+  switch (status) {
+    case 401:
+      return "Your session has expired. Sign in again."
+    case 403:
+      return "You do not have permission to change members."
+    default:
+      return (
+        message ??
+        "That member could not be changed. Reload the page and try again."
+      )
   }
 }
 

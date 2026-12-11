@@ -1,8 +1,9 @@
 import { z } from "zod/v4";
 
+/** Trimmed, so a name of only spaces is refused here, where the form can say
+ *  so, rather than by the API. */
 export const createTenantSchema = z.object({
-  name: z.string().min(1, "Title is required"),
-  description: z.string().optional(),
+  name: z.string().trim().min(1, "Organization name is required"),
 });
 
 /**

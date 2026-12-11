@@ -8,7 +8,6 @@ import { type Result, err, ok } from "@vmaas/shared/lib/error-handling";
 import type { GetPaginatedResult } from "@vmaas/shared/types/data-table";
 import { type GetMembersParams, MEMBER_SORT_FIELDS, type MemberSortField } from "@vmaas/shared/types/member";
 import { InviteResponses } from "@vmaas/shared/types/tenants";
-import { APIError } from "better-auth";
 
 export const DEFAULT_ROLES = Object.values(DEFAULT_TENANT_ROLES) as string[];
 
@@ -39,10 +38,10 @@ export type MemberListItem = Prisma.UserRoleGetPayload<{ include: typeof MEMBER_
 
 /**
  * The paginated read and the invitation services answer a `Result` tuple; the
- * rest of this file still returns `{ ok, error, status }` objects or bare rows,
- * and `updateMemberRoleService` throws `APIError`. New work here follows the
- * products slice (`products.service.ts`), so the reasons a caller has to handle
- * are named values its controller switches on exhaustively.
+ * rest of this file still returns `{ ok, error, status }` objects or bare rows.
+ * New work here follows the products slice (`products.service.ts`), so the
+ * reasons a caller has to handle are named values its controller switches on
+ * exhaustively.
  */
 export type UnknownMemberError = { reason: "UNKNOWN_ERROR"; message: string };
 export type InviteRoleNotFoundError = { reason: "INVITE_ROLE_NOT_FOUND"; message: string };
@@ -341,6 +340,26 @@ export async function getInviteService(
 }
 
 /**
+ * Moves a pending invitation to `data.status`.
+ *
+ * `@@unique([email, tenantId, status])` keeps one closed invitation per address,
+ * tenant and outcome, so someone invited again after an earlier invitation was
+ * accepted, declined or expired would collide with that older row. The older
+ * row only records how that earlier invitation ended, so it is dropped to make
+ * way.
+ */
+async function closeInvite(
+  tx: Prisma.TransactionClient,
+  invite: TenantInvite,
+  data: { status: TenantInvite["status"]; userId?: string; acceptedAt?: Date | null },
+) {
+  await tx.tenantInvite.deleteMany({
+    where: { email: invite.email, tenantId: invite.tenantId, status: data.status, id: { not: invite.id } },
+  });
+  await tx.tenantInvite.update({ where: { id: invite.id }, data });
+}
+
+/**
  * Accepts or declines an invitation on behalf of the signed-in user.
  *
  * Every precondition is re-checked here, because the page that offered the
@@ -384,29 +403,30 @@ export async function respondToInviteService(
 
     if (invite.expiresAt < new Date()) {
       // Reflect the expiry in the row so it stops being offered as pending.
-      await prisma.tenantInvite.update({ where: { id: invite.id }, data: { status: "expired" } });
+      await prisma.$transaction((tx) => closeInvite(tx, invite, { status: "expired" }));
       return err({ reason: "INVITE_EXPIRED", message: "This invitation has expired." });
     }
 
-    if (status === "accepted") {
-      const alreadyMember = await prisma.userRole.findFirst({
-        where: { userId: viewer.id, tenantId: invite.tenantId },
-      });
-
-      if (!alreadyMember) {
-        await prisma.userRole.create({
-          data: { userId: viewer.id, tenantId: invite.tenantId, roleId: invite.roleId },
+    // One transaction, so a failure cannot leave a member whose invitation
+    // still reads as pending.
+    await prisma.$transaction(async (tx) => {
+      if (status === "accepted") {
+        const alreadyMember = await tx.userRole.findFirst({
+          where: { userId: viewer.id, tenantId: invite.tenantId },
         });
-      }
-    }
 
-    await prisma.tenantInvite.update({
-      where: { id: invite.id },
-      data: {
+        if (!alreadyMember) {
+          await tx.userRole.create({
+            data: { userId: viewer.id, tenantId: invite.tenantId, roleId: invite.roleId },
+          });
+        }
+      }
+
+      await closeInvite(tx, invite, {
         status,
         userId: viewer.id,
         acceptedAt: status === "accepted" ? new Date() : null,
-      },
+      });
     });
 
     return ok({ tenantId: invite.tenantId });
@@ -415,18 +435,28 @@ export async function respondToInviteService(
   }
 }
 
-export async function removeMemberService(tenantId: string, userId: string) {
+/** Whether `userId` is the tenant's only owner. A tenant must keep at least one,
+ *  because billing belongs to the owner role and nothing else can manage it. */
+async function isLastOwner(tenantId: string, userId: string) {
   const ownerRole = await prisma.role.findFirst({ where: { name: DEFAULT_TENANT_ROLES.OWNER, tenantId } });
-  if (ownerRole) {
-    const isOwner = await prisma.userRole.findUnique({
-      where: { userId_roleId_tenantId: { userId, roleId: ownerRole.id, tenantId } },
-    });
-    if (isOwner) {
-      const ownerCount = await prisma.userRole.count({ where: { tenantId, roleId: ownerRole.id } });
-      if (ownerCount <= 1) {
-        return { ok: false as const, error: "Cannot remove the last owner of a tenant", status: 409 };
-      }
-    }
+  if (!ownerRole) return false;
+
+  const isOwner = await prisma.userRole.findUnique({
+    where: { userId_roleId_tenantId: { userId, roleId: ownerRole.id, tenantId } },
+  });
+  if (!isOwner) return false;
+
+  const ownerCount = await prisma.userRole.count({ where: { tenantId, roleId: ownerRole.id } });
+  return ownerCount <= 1;
+}
+
+export async function removeMemberService(tenantId: string, userId: string) {
+  if (await isLastOwner(tenantId, userId)) {
+    return {
+      ok: false as const,
+      error: "The last owner cannot be removed. Make another member an owner first.",
+      status: 409,
+    };
   }
 
   await prisma.userRole.deleteMany({ where: { userId, tenantId } });
@@ -435,7 +465,15 @@ export async function removeMemberService(tenantId: string, userId: string) {
 
 export async function updateMemberRoleService(tenantId: string, userId: string, roleName: string) {
   const role = await prisma.role.findFirst({ where: { name: roleName, tenantId } });
-  if (!role) throw new APIError("BAD_REQUEST", { message: `Unknown role: ${roleName}` });
+  if (!role) return { ok: false as const, error: `Unknown role: ${roleName}`, status: 400 };
+
+  if (role.name !== DEFAULT_TENANT_ROLES.OWNER && (await isLastOwner(tenantId, userId))) {
+    return {
+      ok: false as const,
+      error: "The last owner's role cannot be changed. Make another member an owner first.",
+      status: 409,
+    };
+  }
 
   await prisma.userRole.updateMany({ where: { userId, tenantId }, data: { roleId: role.id } });
 
@@ -481,6 +519,11 @@ export async function updateRoleService(
 ) {
   const role = await prisma.role.findFirst({ where: { id: roleId, tenantId } });
   if (!role) return { ok: false as const, error: "Role not found", status: 404 };
+  // Billing follows the role named "owner", and owners are meant to hold every
+  // permission, so the owner role stays exactly as it was seeded.
+  if (role.name === DEFAULT_TENANT_ROLES.OWNER) {
+    return { ok: false as const, error: "The owner role cannot be changed", status: 409 };
+  }
 
   if (updates.name && updates.name !== role.name) {
     const existing = await prisma.role.findFirst({ where: { tenantId, name: updates.name } });
@@ -505,10 +548,26 @@ export async function updateRoleService(
 export async function deleteRoleService(tenantId: string, roleId: string) {
   const role = await prisma.role.findFirst({ where: { id: roleId, tenantId } });
   if (!role) return { ok: false as const, error: "Role not found", status: 404 };
+  if (role.name === DEFAULT_TENANT_ROLES.OWNER) {
+    return { ok: false as const, error: "The owner role cannot be deleted", status: 409 };
+  }
 
   const memberCount = await prisma.userRole.count({ where: { roleId } });
   if (memberCount > 0) {
     return { ok: false as const, error: "This role is assigned to members and cannot be deleted", status: 409 };
+  }
+
+  // Deleting the role would cascade to its invitations, leaving the invited
+  // person with a link that no longer works. Expired ones are dead already.
+  const inviteCount = await prisma.tenantInvite.count({
+    where: { roleId, status: "pending", expiresAt: { gt: new Date() } },
+  });
+  if (inviteCount > 0) {
+    return {
+      ok: false as const,
+      error: "This role is used by pending invitations and cannot be deleted",
+      status: 409,
+    };
   }
 
   await prisma.role.delete({ where: { id: roleId } });

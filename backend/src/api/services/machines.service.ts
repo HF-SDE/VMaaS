@@ -269,6 +269,10 @@ export async function getMachineForLayoutService(
  * - slots with an id are updated, slots without one are created
  * - the machine's stepsPerVend is written
  *
+ * An existing slot keeps its stored capacity: the editor has no way to change it, and the customer
+ * may have changed it in the stock view while the editor was open, so the body's value is stale.
+ * The body's capacity is only used for new slots.
+ *
  * `columns` and `rows` are validated but not stored yet: `Machine` has no columns for them.
  */
 export async function saveSlotLayoutService(
@@ -280,7 +284,6 @@ export async function saveSlotLayoutService(
       select: { id: true, slots: { select: { id: true, slotNumber: true, quantity: true } } },
     });
     if (!machine) return err(MACHINE_NOT_FOUND);
-
 
     const machineId = machine.id;
 
@@ -320,7 +323,7 @@ export async function saveSlotLayoutService(
         await tx.slot.update({ where: { id: slot.id }, data: { slotNumber: -(index + 1) } });
       }
 
-      for (const { id, pins: _keptPins, ...slot } of keptSlots) {
+      for (const { id, pins: _keptPins, capacity: _keptCapacity, ...slot } of keptSlots) {
         await tx.slot.update({ where: { id }, data: slot });
       }
 

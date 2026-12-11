@@ -261,7 +261,7 @@ namespace
             return false;
         }
 
-        purchase_task::set_prices(fresh);
+        purchase_task::set_prices(fresh, coin, purchase);
 
         // The stock baseline rides in the same payload. Heap, briefly: it is
         // ~550 bytes, this task's stack also carries TLS, and static DRAM is full.

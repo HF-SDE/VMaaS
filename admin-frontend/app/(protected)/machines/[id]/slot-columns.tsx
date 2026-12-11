@@ -39,7 +39,13 @@ import { EditSlotForm } from "./slot-form"
  *  a new customer sees — not an edge case. */
 export type SlotListItem = Slot & { product: SlotProduct | null }
 
-function SlotActionsCell({ slot }: { slot: SlotListItem }) {
+function SlotActionsCell({
+  slot,
+  canManageSlots,
+}: {
+  slot: SlotListItem
+  canManageSlots: boolean
+}) {
   const [editOpen, setEditOpen] = React.useState(false)
 
   return (
@@ -54,9 +60,11 @@ function SlotActionsCell({ slot }: { slot: SlotListItem }) {
         <DropdownMenuContent align="end">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => setEditOpen(true)}>
-              Edit slot
-            </DropdownMenuItem>
+            {canManageSlots && (
+              <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                Edit slot
+              </DropdownMenuItem>
+            )}
             {slot.product && (
               <DropdownMenuItem
                 render={
@@ -122,7 +130,7 @@ export function axis(label: string, begin: number, end: number): string {
  * Cells read `row.original` rather than `row.getValue()`: v9 widens a mixed
  * column array's `TValue` to `CellData`, which is not renderable without a cast.
  */
-export const slotColumns: ColumnDef<DataTableFeatures, SlotListItem>[] = [
+const dataColumns: ColumnDef<DataTableFeatures, SlotListItem>[] = [
   {
     accessorKey: "slotNumber",
     header: ({ column }) => (
@@ -199,13 +207,30 @@ export const slotColumns: ColumnDef<DataTableFeatures, SlotListItem>[] = [
       </span>
     ),
   },
-  {
-    id: "actions",
-    enableHiding: false,
-    enableSorting: false,
-    cell: ({ row }) => <SlotActionsCell slot={row.original} />,
-  },
 ]
+
+/**
+ * The columns above plus the row actions, which only offer "Edit slot" with
+ * `canManageSlots` — read by the page from the session. That decides nothing
+ * on its own: the backend re-checks `slot:manage` on every slot write.
+ */
+export function createSlotColumns({
+  canManageSlots,
+}: {
+  canManageSlots: boolean
+}): ColumnDef<DataTableFeatures, SlotListItem>[] {
+  return [
+    ...dataColumns,
+    {
+      id: "actions",
+      enableHiding: false,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <SlotActionsCell slot={row.original} canManageSlots={canManageSlots} />
+      ),
+    },
+  ]
+}
 
 /** Column id → label, for the column-visibility dropdown. */
 export const slotColumnNames: Record<string, string> = {

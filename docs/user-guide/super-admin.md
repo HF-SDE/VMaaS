@@ -19,7 +19,7 @@ platform.
 
 None of these pages need an active subscription or a role in any organization.
 
-Anyone else who opens one of these pages lands on the **Adgang nægtet** page with the message "Only super admins have
+Anyone else who opens one of these pages lands on the **Access denied** page with the message "Only super admins have
 access to this page." (see [Users and roles](./users-and-roles.md)).
 
 ### How someone becomes a super admin
@@ -72,14 +72,15 @@ flowchart TD
    vend**, and press **Save**.
 3. **Publish** if you want to. For a brand-new machine you don't have to: when the machine is activated, the platform
    publishes version 1 from the saved layout by itself, as long as there is at least one slot and every slot has a pin.
-4. **Prepare the hardware.** The machine's main controller must be configured with this machine's ID before it ships.
-   The ID is the last part of the web address while the editor is open (`…/machine-layout/<ID>`). If it is missing,
-   the machine shows `No machine id` / `Reflash config` after Wi-Fi setup. Put the serial number on the machine too:
-   the customer's claim form asks for "the serial number printed on the machine".
+4. **Prepare the hardware.** The machine's main controller must be configured with this machine's ID (`machine_id` in
+   its `config.json`) before it ships. The editor shows it under the serial number as **Machine ID**; press **Copy**
+   next to it to copy it. If it is missing, the machine shows `No machine id` / `Reflash config` after Wi-Fi setup. Put
+   the serial number on the machine too: the customer's claim form asks for "the serial number printed on the
+   machine".
 5. **Hand the serial number to the customer.** You can find it in the "Machine created." message and under the
    machine's name in the editor.
-6. **The customer claims the machine.** On their **Machines** page they press **Create machine**, enter the serial
-   number, pick a site and press **Claim machine**. This binds the machine to their organization and site, and shows
+6. **The customer claims the machine.** On their **Machines** page they press **Claim machine**, enter the serial
+   number, pick a site and press **Claim machine** in the dialog. This binds the machine to their organization and site, and shows
    an 8-digit setup code once. The code expires after 60 minutes by default. See [Machines](./machines.md).
    - You can do this step for them: switch to their organization in the organization switcher and claim it from
      **Machines** yourself. You then get the setup code and pass it on.
@@ -130,8 +131,8 @@ Creates a machine with a generated serial number and no organization or site.
 - You go straight to the new machine's slot layout editor. The grid starts empty at 4 × 4 cells.
 - The machine appears on **Set up machines**, with "No slots yet" until you save a layout.
 
-The tenant's own **Create machine** button on the **Machines** page is a different dialog: it claims an existing
-machine by serial number. It does not create one.
+The tenant's **Claim machine** button on the **Machines** page is a different dialog: it claims an existing machine
+by serial number. It does not create one.
 
 ## Open the slot layout editor
 
@@ -147,7 +148,7 @@ The editor page shows:
 | --- | --- |
 | Back link | **Back to machines** (to **Set up machines**) for a machine without a customer, **Back to machine** (to the machine's page) for a claimed one |
 | Title | The machine's name |
-| Below the title | The serial number |
+| Below the title | The serial number, then **Machine ID:** with the machine's ID and a **Copy** button. The button says **Copied** for 2 seconds. |
 | Status line | "Placed at *site*. Set up the slot layout of the machine." or "Not placed at a site yet. Set up the slot layout of the machine." |
 | Toolbar | **Undo**, **Redo**, **Delete slot**, **Reset**, **Save** |
 | Grid | The slots, with + and − controls for its size and numbered axes |
@@ -171,7 +172,7 @@ Each slot card on the grid shows:
 | On the card | Meaning |
 | --- | --- |
 | `#N` | The slot number. This is what a buyer types on the keypad. |
-| Red warning triangle next to the number | The number is above 32. The machine can only address slots 1–32 (hover text: "Slot N is above the 32 the machine can address"). |
+| Red warning triangle next to the number | The number is above 32, which the machine can't address (hover text: "Slot N is above the 32 the machine can address"). New slots never get such a number, so only a layout saved before the 32-slot limit can have one. Delete the slot and draw it again before you save. |
 | `3/10` | Units in stock / capacity. New slots start at `0/10`. |
 | Red `No pin` | The slot has no motor pin yet. The machine can't be published like this. |
 | Lightning icon and numbers, e.g. `18, 21` | The slot's motor pins. Hover to see "GPIO 18, 21". |
@@ -192,10 +193,12 @@ Drag across empty cells. A dashed rectangle shows the slot you will get; release
 
 **Slot numbers**
 
-- A new slot gets the highest number on the machine plus one. The first slot is `#1`.
-- You can't change a slot's number. Numbers of deleted slots are not filled in again, so deleting `#2` out of `#1`–`#4`
-  leaves a gap, and the next new slot is `#5`.
-- Keep to 32 slots numbered 1–32. The machine's motor board holds at most 32 slots, and numbers above 32 can't be sold.
+- A new slot gets the lowest number that isn't in use. The first slot is `#1`.
+- You can't change a slot's number. Deleting a slot frees its number: delete `#2` out of `#1`–`#4`, and the next new
+  slot is `#2`.
+- A machine can have at most 32 slots, numbered 1–32. The machine holds prices for slots 1–32 only, and its motor
+  board holds at most 32 slots. With all 32 in use, drawing another slot shows "A machine can have at most 32 slots" —
+  "The machine can only address slots 1-32. Delete a slot before drawing a new one." — and nothing is created.
 
 ## Move, stretch and shrink a slot
 
@@ -312,16 +315,17 @@ steps per vend.
 
 | Keys | What it does | Where |
 | --- | --- | --- |
-| Ctrl+S / ⌘+S | Save | Anywhere in the editor |
-| Ctrl+Z / ⌘+Z | Undo | Anywhere in the editor |
-| Ctrl+Shift+Z or Ctrl+Y / ⌘ equivalents | Redo | Anywhere in the editor |
+| Ctrl+S / ⌘+S | Save | Anywhere in the editor, also while typing in a field |
+| Ctrl+Z / ⌘+Z | Undo | Anywhere in the editor except in a field |
+| Ctrl+Shift+Z or Ctrl+Y / ⌘ equivalents | Redo | Anywhere in the editor except in a field |
 | Delete or Backspace | Delete the selected slot | While the grid has focus |
 | Escape | Cancel a drag in progress and clear the selection | While the grid has focus |
 | Enter | Add the pin / apply the step count | In the **GPIO** / **Steps per vend** field |
 
-The Ctrl/⌘ shortcuts don't work while you are typing in the **GPIO** or **Steps per vend** field, or during a drag.
-Pressing Ctrl+S in one of those fields opens the browser's own "Save page" dialog instead; click outside the field
-first.
+Ctrl+S in the **GPIO** or **Steps per vend** field works like clicking **Save**: it leaves the field first, so a valid
+step count you typed is applied and saved with the layout. A GPIO number you typed but didn't add with **+** or Enter
+is not added. In a field, Ctrl+Z and the redo keys undo your typing in that field, not the layout. None of the Ctrl/⌘
+shortcuts work during a drag.
 
 ## Save the layout
 
@@ -330,9 +334,15 @@ Press **Save** (or Ctrl+S). **Save** is available only when there are unsaved ch
 Saving stores the whole layout at once: every slot's position, size, number and motor pins, and the steps per vend.
 Slots you deleted are removed. It does **not** change anything on the machine. That is what Publish is for.
 
+Saving doesn't change a slot's capacity. A new slot is saved with capacity 10. After that, capacity is the
+customer's to set on the machine's page, and saving the layout keeps whatever they set, even if they changed it while
+you had the editor open.
+
 Before saving, the editor checks that no slot floats: every cell directly below a slot must be part of another slot,
 unless the slot is on the bottom row. If one floats you get "The layout can't be saved" — "These slots have empty space
-below them: #3, #5" — and those slots get a red outline until you fix them.
+below them: #3, #5" — and those slots get a red outline until you fix them. It also checks that no slot is numbered
+above 32 (only possible in a layout saved before the 32-slot limit). If one is, you get "The layout can't be saved" —
+"The machine can only address slots 1-32. Delete these slots and draw them again to give them a free number: #33".
 
 The server checks the layout again:
 
@@ -341,7 +351,7 @@ The server checks the layout again:
 | Every slot inside the grid | "The layout was rejected. Reload the page and try again." |
 | No two slots overlap | Same |
 | No floating slots | Same |
-| Slot numbers unique | Same |
+| Slot numbers unique and from 1 to 32 | Same |
 | Each pin on one slot only, 0–33, not a reserved pin, at most 6 per slot | Same |
 | Steps per vend 1–65535 | Same |
 | The slots still belong to this machine (someone else may have saved meanwhile) | Same |
@@ -352,10 +362,6 @@ it.
 
 **Afterwards:** a toast says "The layout was saved", and the **Configuration** section refreshes. If the saved wiring
 now differs from the last published version, it says so.
-
-**Gotcha:** **Save** also writes each slot's capacity as it was when you opened the editor. If the customer changed a
-capacity on their machine page while you had the editor open, saving puts the old value back. Reload the editor before
-you start if the customer may be editing the machine.
 
 ## Leaving with unsaved changes
 
@@ -390,12 +396,8 @@ version, even when nothing has changed.
 
 | Machine | Toast | What happened |
 | --- | --- | --- |
-| Claimed by a customer | **Published version N** | The version is stored and a command is sent to the machine. |
-| No customer yet | **Version N stored** | The version is stored. Nothing is sent, because the machine isn't connected to the platform yet. |
-
-The longer text under both toasts, and the text at the top of the **Configuration** section, say the machine doesn't
-fetch or apply configuration yet. That text is out of date. Machines running the current machine software do fetch and
-apply it, as described next.
+| Claimed by a customer | **Published version N** — "The machine was told to fetch it. An online machine applies it within seconds, an offline one when it reconnects." | The version is stored and a command is sent to the machine. |
+| No customer yet | **Version N stored** — "This machine has no tenant yet, so nothing was sent. It fetches the newest version once it has been claimed and activated." | The version is stored. Nothing is sent, because the machine isn't connected to the platform yet. |
 
 ### What the machine must be doing to receive it
 
@@ -478,7 +480,7 @@ The editor works the same for a claimed machine. Use it when a cabinet is rebuil
 
 | What you see | What it means / what to do |
 | --- | --- |
-| **Adgang nægtet** — "Only super admins have access to this page." | Your account isn't a super admin. Only the server configuration can make it one. |
+| **Access denied** — "Only super admins have access to this page." | Your account isn't a super admin. Only the server configuration can make it one. |
 | No **Super admin** entry in the sidebar | Same as above. |
 | **No machines to set up** | Every machine belongs to an organization. Create one with **Create machine**, or edit a claimed machine through **Edit layout**. |
 | "The machines could not be loaded. Please try again." | The list or machine failed to load. Reload the page. |
@@ -501,20 +503,24 @@ The editor works the same for a claimed machine. Use it when a cabinet is rebuil
 | "The layout can't be saved" — "These slots have empty space below them: …" | The listed slots (red outline) float. Fill the space below them or move them down. |
 | "The layout could not be saved" — "The layout was rejected. Reload the page and try again." | The layout broke a rule, or the page is out of date. Reload and make the change again. |
 | "The layout could not be saved" — "A slot you removed still holds stock. …" | Someone restocked a slot you deleted. Reload, empty the slot on the machine's page, then delete it again. |
-| "The layout could not be saved" — "This machine no longer exists, or it has been given to a tenant." | The machine was deleted. (Being claimed doesn't stop you saving.) |
+| "The layout could not be saved" — "This machine no longer exists. It may have been deleted." | The machine was deleted. Use **Back to machines**. |
 | "The layout could not be saved" — "Only super admins can change slot layouts." | Your account isn't a super admin (anymore). |
 | **Publish** is greyed out | There are unsaved changes, or a publish is in progress. Press **Save** first. |
-| "The configuration was not published" — "Every slot needs at least one motor pin before the wiring can be published. …" | A slot has no pin (look for red `No pin` on the grid). This message also appears when the machine has no slots at all: draw at least one. |
+| "The configuration was not published" — "Every slot needs at least one motor pin before the wiring can be published. …" | A slot has no pin (look for red `No pin` on the grid). |
+| "The configuration was not published" — "The machine has no slots yet. …" | Draw at least one slot, give it a motor pin and save the layout, then publish. |
 | "The configuration was not published" — "The machine or that version no longer exists." | The machine was deleted, or the version you rolled back to doesn't exist. Reload. |
 | "The configuration was not published" — "Only a superadmin can publish a machine configuration." | Your account isn't a super admin (anymore). |
 | "The configuration was not published" — "The configuration could not be published. Try again." | Server error. Try again. |
 | "The publish history could not be loaded. Reload the page to try again." | Reload the page. ("This machine no longer exists." and "Only super admins can view the publish history." can appear here too.) |
 | Red "The wiring … have changed since vN" line | The saved layout differs from what the machine has. Press **Publish** when you're ready. |
-| Red triangle next to a slot number | The slot number is above 32 and can't be sold. Keep slots numbered 1–32. |
+| Red triangle next to a slot number | The slot number is above 32 and can't be sold. It comes from a layout saved before the 32-slot limit. Delete the slot and draw it again to give it a free number. |
+| "A machine can have at most 32 slots" | All of `#1`–`#32` are in use. Delete a slot before drawing another. |
+| "The layout can't be saved" — "The machine can only address slots 1-32. …" | The listed slots are numbered above 32. Delete them and draw them again. |
 | **−** next to the grid is greyed out | A slot reaches into the last row or column. Move or shrink it first. |
 | A slot appeared when you clicked the grid | A click on an empty cell creates a 1 × 1 slot. Press **Undo**. |
 | Empty rows or columns are gone after reopening | The grid size isn't stored; the editor fits the grid to the slots. |
-| The machine shows `No machine id` / `Reflash config` | Its controller wasn't configured with the machine's ID. It has to be reflashed with the ID from the editor's web address. |
+| The machine shows `No machine id` / `Reflash config` | Its controller wasn't configured with the machine's ID. It has to be reflashed with the **Machine ID** shown in the editor (press **Copy** next to it). |
+| "Could not copy. Read the machine ID off the screen instead." | The browser didn't allow copying. Select the ID under the serial number and copy it by hand. |
 | The machine shows `Code expired` / `Claim again` | The setup code expired. Claim the machine again in the customer's organization for a new code. See [Machines](./machines.md). |
 | The machine shows `MOTOR CONFIG ERR` | Its motor board has no usable wiring. Make sure every slot has a pin, then **Publish**. |
 | Alert "Configuration update did not reach the machine: …" | The machine couldn't apply a version. The reason follows the colon. Fix the layout and publish again; the alert clears when a version is applied. |
@@ -525,7 +531,7 @@ The editor works the same for a claimed machine. Use it when a cabinet is rebuil
 - [Getting started](./getting-started.md) — signing in, organizations, the organization switcher
 - [Machines](./machines.md) — claiming a machine, the setup code, slots and stock
 - [Machine alerts](./machine-alerts.md)
-- [Users and roles](./users-and-roles.md) — permissions and the **Adgang nægtet** page
+- [Users and roles](./users-and-roles.md) — permissions and the **Access denied** page
 - [Account and billing](./account-and-billing.md)
 - [At the machine](./at-the-machine.md)
 - [First-time machine setup](../guides/first-time-setup.md) — Wi-Fi setup and the keypad

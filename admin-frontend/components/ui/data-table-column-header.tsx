@@ -45,7 +45,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
       ) : (
         <ChevronsUpDown className="ml-2 h-4 w-4 opacity-50" />
       )}
-      <span className="sr-only">Sortér efter {title}</span>
+      <span className="sr-only">Sort by {title}</span>
     </Button>
   )
 }

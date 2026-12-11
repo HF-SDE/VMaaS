@@ -2,6 +2,8 @@
  * Pure calculations on slots and layouts. No React and no DOM, so everything here is easy to test.
  */
 
+import { DEVICE_MAX_SLOT } from "@vmaas/shared/types/slot"
+
 import { DEFAULT_GRID_SIZE } from "./constants"
 import type { Cell, Edge, EditorSlot, Layout, Rect } from "./types"
 
@@ -121,10 +123,17 @@ export function getResizableEdges(
   return (Object.keys(edges) as Edge[]).filter((edge) => edges[edge])
 }
 
-export function nextSlotNumber(slots: EditorSlot[]) {
-  return slots.length
-    ? Math.max(...slots.map((slot) => slot.slotNumber)) + 1
-    : 1
+/**
+ * The lowest slot number not in use, or null when all of 1-DEVICE_MAX_SLOT are
+ * taken. Lowest rather than highest + 1, so a deleted slot's number is reused
+ * before the numbers run past what the machine can address.
+ */
+export function nextSlotNumber(slots: EditorSlot[]): number | null {
+  const used = new Set(slots.map((slot) => slot.slotNumber))
+  for (let number = 1; number <= DEVICE_MAX_SLOT; number++) {
+    if (!used.has(number)) return number
+  }
+  return null
 }
 
 /** Columns are removed from the right; only possible when no slot reaches into that column */
