@@ -35,7 +35,7 @@ export async function SiteDetailLoader({
   const [error, site] = await fetchData<SiteDetail>(`/api/sites/${id}`)
 
   if (error) {
-    if (error.reason === "NOT_FOUND") notFound()
+    if (error.status === 404) notFound()
 
     return (
       <p role="alert" className="text-sm text-destructive">

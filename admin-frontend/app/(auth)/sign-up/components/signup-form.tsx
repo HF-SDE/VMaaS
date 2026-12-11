@@ -44,9 +44,7 @@ export function SignupForm({
   // Carried through from an invitation link, so someone who signs up *because*
   // they were invited lands back on the invitation rather than on onboarding
   // with no idea what happened to it.
-  const redirectTo = safeRedirectTarget(
-    useSearchParams().get(REDIRECT_PARAM)
-  )
+  const redirectTo = safeRedirectTarget(useSearchParams().get(REDIRECT_PARAM))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 

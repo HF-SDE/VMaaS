@@ -80,7 +80,7 @@ function NameForm({ name }: { name: string }) {
     onSubmit: async ({ value }) => {
       const [error] = await fetchData("/api/me", {
         method: "PUT",
-        body: { name },
+        body: { name: value.name },
       })
 
       if (error) {
@@ -94,8 +94,8 @@ function NameForm({ name }: { name: string }) {
         return
       }
 
-      // The action re-fetched the session, so the sidebar and the greeting
-      // already show the new name; this only confirms it happened.
+      // Resetting to the submitted value makes it the form's clean state, so
+      // "Save name" stays disabled until the next edit.
       toast.success("Name saved.")
       form.reset({ name: value.name })
     },
@@ -164,10 +164,9 @@ const changePasswordSchema = z
 type ChangePasswordData = z.infer<typeof changePasswordSchema>
 
 /**
- * Sends the Better Auth reset link rather than asking for a new password here.
- *
- * The email address is the session's, not an input, so a hijacked tab cannot
- * aim the link somewhere else — the worst it can do is mail the real owner.
+ * Changes the password in place: the current password and the new one twice,
+ * validated by changePasswordSchema, then Better Auth's changePassword, which
+ * also signs the user out of their other sessions (revokeOtherSessions).
  */
 function PasswordReset() {
   const [pending, setPending] = useState(false)

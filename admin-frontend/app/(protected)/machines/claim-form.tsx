@@ -78,7 +78,9 @@ export function ClaimMachineForm({
           // would simply go quiet.
           router.push(
             "/forbidden?reason=" +
-              encodeURIComponent("You do not have permission to claim machines.")
+              encodeURIComponent(
+                "You do not have permission to claim machines."
+              )
           )
           return
         }

@@ -79,10 +79,9 @@ describe("trackPriceSync", () => {
 
   it("turns the loading toast green when the machine applies the price", () => {
     trackPriceSync([outcome({})])
-    expect(toast.loading).toHaveBeenCalledWith(
-      "Sending the update to Lobby…",
-      { id: "cfg-1" }
-    )
+    expect(toast.loading).toHaveBeenCalledWith("Sending the update to Lobby…", {
+      id: "cfg-1",
+    })
 
     handleConfigurationResult({
       commandId: "cfg-1",
@@ -91,10 +90,9 @@ describe("trackPriceSync", () => {
       detail: null,
     })
 
-    expect(toast.success).toHaveBeenCalledWith(
-      "The update is live on Lobby.",
-      { id: "cfg-1" }
-    )
+    expect(toast.success).toHaveBeenCalledWith("The update is live on Lobby.", {
+      id: "cfg-1",
+    })
     vi.advanceTimersByTime(PRICE_SYNC_TIMEOUT_MS)
     expect(toast.error).not.toHaveBeenCalled()
   })

@@ -12,15 +12,6 @@ const wsAlertCreatedSchema = z.object({
   body: MachineAlertRowSchema,
 });
 
-/**
- * Everything the backend pushes over the socket. A discriminated union keeps
- * the contract in one place for both sides: the backend builds values of this
- * type, the browser parses incoming frames with it, so an unknown or malformed
- * event is a parse failure on the client rather than an undefined field.
- *
- * Add new events as members here — that is the only place a new event type
- * needs to be declared.
- */
 /** A machine reported the outcome of an `apply_configuration` command. */
 const wsConfigurationResultSchema = z.object({
   type: z.literal("configuration.result"),
@@ -32,6 +23,15 @@ const wsConfigurationResultSchema = z.object({
   }),
 });
 
+/**
+ * Everything the backend pushes over the socket. A discriminated union keeps
+ * the contract in one place for both sides: the backend builds values of this
+ * type, the browser parses incoming frames with it, so an unknown or malformed
+ * event is a parse failure on the client rather than an undefined field.
+ *
+ * Add new events as members here — that is the only place a new event type
+ * needs to be declared.
+ */
 export const wsServerMessageSchema = z.discriminatedUnion("type", [
   wsConnectedSchema,
   wsAlertCreatedSchema,
@@ -40,5 +40,4 @@ export const wsServerMessageSchema = z.discriminatedUnion("type", [
 
 export type WsServerMessage = z.infer<typeof wsServerMessageSchema>;
 export type WsAlertCreatedMessage = z.infer<typeof wsAlertCreatedSchema>;
-export type WsConnectedMessage = z.infer<typeof wsConnectedSchema>;
 export type WsConfigurationResultMessage = z.infer<typeof wsConfigurationResultSchema>;

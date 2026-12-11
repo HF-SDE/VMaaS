@@ -6,7 +6,7 @@ import { webcrypto } from "node:crypto";
 import mqtt from "mqtt";
 
 /**
- * Stands in for the MachineController, which this project does not implement.
+ * Stands in for a real machine (the Main-Controller firmware) when testing without hardware.
  * Drives the device side of activation: exchange a one-time code and a CSR
  * for a client certificate, connect to the broker over mTLS, subscribe to its
  * own `commands` topic, then fetch its configuration over HTTPS.
@@ -112,17 +112,10 @@ async function main() {
     rejectUnauthorized: true,
     servername: "emqx",
     clean: true,
-    // Empirically required (see docs/superpowers/plans/machine-activation-smoke.md):
-    // EMQX's authentication chain is [password_based:built_in_database, http].
-    // A CONNECT with NO username at all (what the brief's original script
-    // sent) is hard-denied by the first entry — "bad_username_or_password" —
-    // and never reaches the http entry that actually checks the client
-    // certificate. Any non-empty username that the built-in table has no
-    // record of makes that first entry answer "ignore" instead, so the chain
-    // falls through to the http authenticator. The value carries no
-    // authority: decideAuthn/decideAuthz (mqtt-auth.controller.ts) key off
-    // `cert_subject` and never read `username`. This is a placeholder to
-    // satisfy that chain quirk, not a credential.
+    // The device listener authenticates through the backend's HTTP webhook only
+    // (config/emqx/emqx.conf). decideAuthn/decideAuthz (mqtt-auth.controller.ts)
+    // key off `cert_subject` and never read `username` or `password`, so this
+    // pair carries no authority: a placeholder, not a credential.
     username: machineId,
     password: "unused-placeholder-see-comment-above",
   });
@@ -146,9 +139,9 @@ async function main() {
     // mqtt/__tests__/acl.test.ts), and with `deny_action = disconnect` in
     // emqx.conf a denied subscribe drops the whole session, not just that one
     // packet. `apply-configuration` is used here as a fixed, plausible
-    // command name; nothing in this architecture publishes to it today (see
-    // the runbook), so this subscribe is only proof that the ACL allows a
-    // machine's own literal `commands` topic — not a round trip.
+    // command name; nothing in this architecture publishes to it today, so
+    // this subscribe is only proof that the ACL allows a machine's own literal
+    // `commands` topic — not a round trip.
     client.subscribe(`${activation.topicPrefix}/commands/apply-configuration`, { qos: 1 }, async (error) => {
       if (error) {
         console.error("subscribe rejected:", error.message);

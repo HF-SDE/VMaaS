@@ -62,7 +62,8 @@ namespace vmaas
         /// forfeited, and nothing is reported: there was no vend.
         uint32_t payment_timeout_ms = 60000;
         /// Whether the INHIBIT pin is wired. When false, a coin can arrive
-        /// with no slot chosen and must still be honoured; see Task 4.
+        /// with no slot chosen and must still be honoured: coin() then enters
+        /// AwaitingPayment with no price, and the slot is chosen afterwards.
         bool has_inhibit = false;
         /// How long Dispensing waits for DONE or NAK before the sale is booked
         /// Failed and STOP is requested. 0 disables the timeout. Must exceed
@@ -85,6 +86,10 @@ namespace vmaas
         PurchaseOutput dispense_done(uint32_t now_ms);
         PurchaseOutput dispense_failed(uint32_t now_ms);
         PurchaseOutput cancel(uint32_t now_ms);
+        /// The customer backs out of a chosen slot. Only before any money is
+        /// in: then back to Idle with nothing settled. With credit the
+        /// purchase stays, since the machine cannot hand coins back.
+        PurchaseOutput cancel_unpaid(uint32_t now_ms);
         /// Call every loop pass. This is what enforces payment_timeout_ms and dispense_timeout_ms.
         PurchaseOutput tick(uint32_t now_ms);
         /**

@@ -11,13 +11,17 @@ import {
 } from "@/components/ui/card"
 import {
   ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
 import type { MachineKpi } from "@vmaas/shared/types/machine"
+
+const chartConfig = {
+  units: { label: "Units" },
+  loaded: { label: "Loaded", color: "var(--chart-1)" },
+  empty: { label: "Empty space", color: "var(--muted)" },
+} satisfies ChartConfig
 
 /**
  * How full the machine is right now.
@@ -30,12 +34,6 @@ import type { MachineKpi } from "@vmaas/shared/types/machine"
  * A machine with no slots configured yet is a real state, not an error, so it
  * shows an em dash rather than a division by zero.
  */
-const chartConfig = {
-  units: { label: "Units" },
-  loaded: { label: "Loaded", color: "var(--chart-1)" },
-  empty: { label: "Empty space", color: "var(--muted)" },
-} satisfies ChartConfig
-
 export function StockLevelsCard({ kpi }: { kpi: MachineKpi }) {
   const { slots, quantity, capacity, emptySlots } = kpi.stock
   const quantityValue = Number(quantity)

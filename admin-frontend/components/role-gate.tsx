@@ -16,8 +16,8 @@ type RoleGateProps = {
    *  button the user simply should not see — where a redirect would take the
    *  whole page away over one hidden control. */
   performRedirect?: boolean
-  /** Plain Danish copy shown on /forbidden. The call site knows what it was
-   *  guarding, so it words the denial. */
+  /** Plain user-facing copy shown on /forbidden. The call site knows what it
+   *  was guarding, so it words the denial. */
   reason?: string
   /** Rendered instead of children when denied and `performRedirect` is false. */
   fallback?: ReactNode

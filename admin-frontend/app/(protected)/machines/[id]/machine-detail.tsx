@@ -90,7 +90,10 @@ export async function MachineDetailLoader({
           {/* Hiding the buttons for a read-only user must not take the page away,
               hence performRedirect={false}. */}
           <Suspense>
-            <RoleGate perms={[PERMISSIONS.MACHINE_WRITE]} performRedirect={false}>
+            <RoleGate
+              perms={[PERMISSIONS.MACHINE_WRITE]}
+              performRedirect={false}
+            >
               <MachineActions
                 id={machine.id}
                 name={machine.name}

@@ -61,7 +61,7 @@ namespace
     vmaas::Purchase *machine = nullptr;
     vmaas::EspCoinPort port;
 
-    vmaas::GroveLcdRgb *lcd_ = nullptr;
+    vmaas::CharLcd *lcd_ = nullptr;
     bool display_ok_ = false;
     MotorClient *motor_ = nullptr;
     bool cash_enabled = false;
@@ -374,7 +374,7 @@ namespace
 
 namespace purchase_task
 {
-    bool begin(vmaas::GroveLcdRgb &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms)
+    bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms)
     {
         lcd_ = &lcd;
         display_ok_ = display_ok;
@@ -578,6 +578,18 @@ namespace purchase_task
     bool idle() { return !cash_enabled || prev_state_ == vmaas::PurchaseState::Idle; }
 
     bool owns_display() { return cash_enabled && (notice_until_ms != 0 || !idle()); }
+
+    bool cancel_unpaid()
+    {
+        if (!cash_enabled || prev_state_ != vmaas::PurchaseState::AwaitingPayment) return false;
+
+        const vmaas::PurchaseOutput o = machine->cancel_unpaid(static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS));
+        apply(o, nullptr);
+        if (o.state != vmaas::PurchaseState::Idle) return false;
+
+        ESP_LOGI(TAG, "unpaid purchase cancelled");
+        return true;
+    }
 
     void invalidate_display()
     {

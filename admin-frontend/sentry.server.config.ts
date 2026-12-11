@@ -2,7 +2,7 @@
 // The config you add here will be used whenever the server handles a request.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from "@sentry/nextjs";
+import * as Sentry from "@sentry/nextjs"
 
 Sentry.init({
   dsn: "https://cc02dc8958ad61b35a52b28647b8c1a8@o4512102594576384.ingest.de.sentry.io/4512102605652048",
@@ -16,4 +16,4 @@ Sentry.init({
     // userInfo: false,
     // httpBodies: [],
   },
-});
+})

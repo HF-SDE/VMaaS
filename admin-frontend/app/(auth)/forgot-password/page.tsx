@@ -1,49 +1,49 @@
-"use client";
+"use client"
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
-import { Loader2, MailCheck } from "lucide-react";
-import Link from "next/link";
-import { useState } from "react";
+} from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { authClient } from "@/lib/auth-client"
+import { Loader2, MailCheck } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
+    e.preventDefault()
+    setError(null)
+    setLoading(true)
 
     const { error } = await authClient.requestPasswordReset({
       email,
       redirectTo: `${window.location.origin}/reset-password`,
-    });
+    })
 
-    setLoading(false);
+    setLoading(false)
 
     if (error) {
-      setError(error.message ?? "Something went wrong. Please try again.");
+      setError(error.message ?? "Something went wrong. Please try again.")
     } else {
-      setSent(true);
+      setSent(true)
     }
   }
 
   if (sent) {
     return (
       <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center p-4">
-        <Card className="max-w-md w-full">
+        <Card className="w-full max-w-md">
           <CardHeader className="items-center text-center">
             <MailCheck className="mb-2 h-10 w-10 text-muted-foreground" />
             <CardTitle className="text-lg md:text-xl">
@@ -51,8 +51,8 @@ export default function ForgotPasswordPage() {
             </CardTitle>
             <CardDescription className="text-xs md:text-sm">
               If an account exists, we have sent a link to{" "}
-              <span className="font-medium text-foreground">{email}</span>.
-              The link expires in 1 hour.
+              <span className="font-medium text-foreground">{email}</span>. The
+              link expires in 1 hour.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
@@ -65,19 +65,19 @@ export default function ForgotPasswordPage() {
           </CardContent>
         </Card>
       </div>
-    );
+    )
   }
 
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center p-4">
-      <Card className="max-w-md w-full">
+      <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-lg md:text-xl">
             Forgot your password?
           </CardTitle>
           <CardDescription className="text-xs md:text-sm">
-            Enter your email address and we will send you a link to reset
-            your password.
+            Enter your email address and we will send you a link to reset your
+            password.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -113,5 +113,5 @@ export default function ForgotPasswordPage() {
         </CardContent>
       </Card>
     </div>
-  );
+  )
 }

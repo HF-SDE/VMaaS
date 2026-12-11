@@ -206,8 +206,7 @@ export function EditMachineForm({
 
         toast.success("Machine saved.")
         onSaved()
-        // The action revalidated the path; this is what makes the open page
-        // re-render with the saved values.
+        // This is what makes the open page re-render with the saved values.
         router.refresh()
         return null
       }}

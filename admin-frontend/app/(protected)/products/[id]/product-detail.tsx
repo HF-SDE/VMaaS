@@ -75,7 +75,7 @@ export async function ProductDetailLoader({
   const [error, product] = await fetchData<ProductDetail>(`/api/products/${id}`)
 
   if (error) {
-    if (error.reason === "NOT_FOUND") notFound()
+    if (error.status === 404) notFound()
 
     return (
       <p role="alert" className="text-sm text-destructive">

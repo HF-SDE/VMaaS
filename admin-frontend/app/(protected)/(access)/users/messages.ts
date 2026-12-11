@@ -56,28 +56,3 @@ export function memberInviteErrorMessage(
       throw new Error(`Unexpected error - status: ${status}`)
   }
 }
-
-/**
- * Wording for a write, where the same status means something else than it does
- * on a read — a 403 here is a missing `user:manage`, not missing access to the
- * section, and a 409 only ever comes back from a removal the backend blocks
- * (the last owner of a tenant).
- */
-export function memberWriteErrorMessage(status: number): string {
-  switch (status) {
-    case 401:
-      return "Your session has expired. Sign in again."
-    case 403:
-      return "You do not have permission to change members."
-    case 404:
-      return "That member is no longer part of this tenant."
-    case 409:
-      return "That member cannot be removed. Assign another owner first."
-    case 400:
-      return "Check the fields and try again."
-    case 500:
-      return "An unexpected error occurred. Please try again."
-    default:
-      throw new Error(`Unexpected error - status: ${status}`)
-  }
-}

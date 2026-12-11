@@ -65,7 +65,7 @@ export function TeamSwitcher() {
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Teneants
+                Tenants
               </DropdownMenuLabel>
               {tenants.map((tenant) => (
                 <DropdownMenuItem

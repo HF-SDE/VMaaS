@@ -29,10 +29,11 @@ function getClient(): Resend | null {
 /**
  * Sends one transactional email.
  *
- * Answers a `Result` rather than throwing, because every caller so far is a
- * side effect of an action that has already succeeded — an invitation row is
- * written before its email goes out, and a bounced send must not roll that
- * back. Callers log the failure and carry on.
+ * Answers a `Result` rather than throwing, so each caller decides what a failed
+ * send means: `inviteMemberService` sends inside the transaction that writes the
+ * invitation and rolls the row back on any failure other than
+ * EMAIL_NOT_CONFIGURED, while the password-reset and verification hooks in
+ * `auth.ts` fire and forget.
  *
  * With no `RESEND_API_KEY` configured the message is logged instead of sent and
  * the call fails with `EMAIL_NOT_CONFIGURED`, so a developer can read the

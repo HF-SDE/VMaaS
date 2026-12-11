@@ -2,7 +2,7 @@
 
 ## Scope (first sync, 2026-09-17)
 
-Only 12 of the 64 components in `components/ui/` were synced, by explicit user choice ("less is more" — keep the first import small): Button, Input, Label, Textarea, Checkbox, Switch, Badge, Card, Separator, Avatar, Select, Dialog. The rest can be added later by extending `componentSrcMap` in `config.json` and `pkg-entry.mjs`.
+Only 12 of the 64 components then in `components/ui/` were synced (unused ones were removed later; 36 remain), by explicit user choice ("less is more" — keep the first import small): Button, Input, Label, Textarea, Checkbox, Switch, Badge, Card, Separator, Avatar, Select, Dialog. The rest can be added later by extending `componentSrcMap` in `config.json` and `pkg-entry.mjs`.
 
 ## Non-obvious setup
 

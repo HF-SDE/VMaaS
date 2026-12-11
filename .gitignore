@@ -1,10 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
 **/node_modules
-/.pnp
-.pnp.js
 
 # testing
 /coverage
@@ -30,17 +27,11 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
-*/.env
-*/.env.local
-
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
 
-/generated/prisma
 .agents/**/*
 .claude/**/*
 skills-lock.json
@@ -73,4 +64,3 @@ Main-Controller/data/api_ca.pem
 
 # local repo stats
 .VSCodeCounter/**
-    

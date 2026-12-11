@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/empty"
 
 /**
- * The boundary the server-side gates throw into. `lib/session-fetch.ts` and the
+ * The boundary the server-side gates throw into. `lib/session.ts` and the
  * `lib/data/*` readers deliberately throw on a backend failure rather than
  * reporting "signed out", which only works if something catches the throw —
  * without this file it unwinds past the root and takes the whole page down.
@@ -45,8 +45,8 @@ export default function ErrorBoundary({
           </EmptyMedia>
           <EmptyTitle>Something went wrong</EmptyTitle>
           <EmptyDescription>
-            We could not load this page. The service may be briefly unavailable —
-            trying again often resolves it.
+            We could not load this page. The service may be briefly unavailable
+            — trying again often resolves it.
           </EmptyDescription>
         </EmptyHeader>
 
@@ -64,7 +64,7 @@ export default function ErrorBoundary({
           {/* The digest is the only handle on the server-side log for this
               throw, so it has to be visible for a user to be able to report it. */}
           {error.digest ? (
-            <p className="text-muted-foreground mt-4 font-mono text-xs">
+            <p className="mt-4 font-mono text-xs text-muted-foreground">
               Reference: {error.digest}
             </p>
           ) : null}

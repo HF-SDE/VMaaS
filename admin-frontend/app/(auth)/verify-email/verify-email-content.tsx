@@ -1,74 +1,74 @@
-"use client";
+"use client"
 
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { resendVerificationEmail } from "./actions";
-import { Loader2, MailCheck, MailWarning } from "lucide-react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+} from "@/components/ui/card"
+import { resendVerificationEmail } from "./actions"
+import { Loader2, MailCheck, MailWarning } from "lucide-react"
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
 
-const COOLDOWN_SECONDS = 60;
+const COOLDOWN_SECONDS = 60
 
 export default function VerifyEmailContent() {
-  const searchParams = useSearchParams();
-  const email = searchParams.get("email") ?? "";
+  const searchParams = useSearchParams()
+  const email = searchParams.get("email") ?? ""
 
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [cooldown, setCooldown] = useState(0); // seconds remaining
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [loading, setLoading] = useState(false)
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0) // seconds remaining
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Start a countdown from COOLDOWN_SECONDS down to 0
   function startCooldown() {
-    setCooldown(COOLDOWN_SECONDS);
+    setCooldown(COOLDOWN_SECONDS)
     intervalRef.current = setInterval(() => {
       setCooldown((prev) => {
         if (prev <= 1) {
-          clearInterval(intervalRef.current!);
-          return 0;
+          clearInterval(intervalRef.current!)
+          return 0
         }
-        return prev - 1;
-      });
-    }, 1000);
+        return prev - 1
+      })
+    }, 1000)
   }
 
   useEffect(() => {
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, []);
+      if (intervalRef.current) clearInterval(intervalRef.current)
+    }
+  }, [])
 
   async function handleResend() {
-    if (!email || cooldown > 0 || loading) return;
+    if (!email || cooldown > 0 || loading) return
 
-    setError(null);
-    setLoading(true);
+    setError(null)
+    setLoading(true)
 
-    const error = await resendVerificationEmail(email);
+    const error = await resendVerificationEmail(email)
 
-    setLoading(false);
+    setLoading(false)
 
     if (error) {
-      setError(error ?? "Noget gik galt. Prøv igen.");
+      setError(error ?? "Noget gik galt. Prøv igen.")
     } else {
-      setSent(true);
-      startCooldown();
+      setSent(true)
+      startCooldown()
     }
   }
 
-  const isDisabled = loading || cooldown > 0 || !email;
+  const isDisabled = loading || cooldown > 0 || !email
 
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] items-center justify-center p-4">
-      <Card className="max-w-md w-full">
+      <Card className="w-full max-w-md">
         <CardHeader className="items-center text-center">
           {sent ? (
             <MailCheck className="mb-2 h-10 w-10 text-muted-foreground" />
@@ -141,5 +141,5 @@ export default function VerifyEmailContent() {
         )}
       </Card>
     </div>
-  );
+  )
 }

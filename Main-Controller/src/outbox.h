@@ -15,10 +15,10 @@
  * Thread safety: begin() must run once, before any other call, from a single
  * task at startup - it creates the internal lock. After that, append(),
  * peek(), drop_first(), pending() and next_sequence() are all safe to call
- * from different tasks (Task 9's purchase task calls append() while Task 10's
- * drain task calls peek()/drop_first() from its own task, on purpose, so an
- * HTTPS POST cannot stall a customer mid-payment). A call made before begin()
- * has run fails rather than touching the file unlocked.
+ * from different tasks (purchase_task calls append() from the main loop while
+ * its outbox drain task calls peek()/drop_first() from its own task, on
+ * purpose, so an HTTPS POST cannot stall a customer mid-payment). A call made
+ * before begin() has run fails rather than touching the file unlocked.
  */
 #include <cstddef>
 #include <cstdint>

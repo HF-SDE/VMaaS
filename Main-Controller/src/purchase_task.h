@@ -11,7 +11,7 @@
  */
 #include <cstdint>
 
-#include "grove_lcd_rgb.h"
+#include "char_lcd.h"
 #include "motor_client.h"
 #include "prices.h"
 
@@ -22,7 +22,7 @@ namespace purchase_task
     ///        how long a paid vend waits for DONE before it is booked Failed. 0 disables.
     /// @return False when there are no prices, in which case cash is disabled
     ///         and the firmware behaves as it did before this feature.
-    bool begin(vmaas::GroveLcdRgb &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms);
+    bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms);
 
     /**
      * @brief Swap in a freshly fetched price table.
@@ -46,7 +46,7 @@ namespace purchase_task
      *
      * Safe from config_sync's task: guarded by the same lock as the prices.
      * The machine's own sales the baseline already counts are dropped from
-     * /storage/stock_sales.json (spec: slot stock).
+     * /storage/stock_sales.txt (spec: slot stock).
      */
     void set_stock(const vmaas::StockBaseline &baseline);
 
@@ -68,6 +68,11 @@ namespace purchase_task
     /// is being held, or a purchase is under way. The main loop's slot-entry
     /// echo must not draw "> _" over it until the customer types again.
     bool owns_display();
+
+    /// The customer backs out of the slot they chose. Cancels only while
+    /// nothing has been paid, since coins cannot be handed back.
+    /// @return True if a purchase was cancelled and the machine is idle again.
+    bool cancel_unpaid();
 
     /// Forget what is on screen, so the next tick() redraws the purchase.
     /// For the main loop, after it has written over row 1 mid-purchase.

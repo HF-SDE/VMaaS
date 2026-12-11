@@ -1,10 +1,22 @@
 # vmaas-config
 
-Slot configuration schema and JSON parser for the VMaaS Motorcontrol. Pure
-C/C++ core (vendored cJSON 1.7.18, MIT), no ESP-IDF dependency, host tests on
-PlatformIO `native`. Motorcontrol reads `/storage/config.json` from its
-LittleFS partition at boot and drives motors only if this library says the
-file is valid.
+Configuration schemas and JSON parsers for both VMaaS controllers. Pure C/C++
+core (vendored cJSON 1.7.18, MIT), no ESP-IDF dependency, host tests on
+PlatformIO `native`.
+
+- Motorcontrol slot table (`slot_config.h`, `slot_config_parser.h`,
+  `slot_config_writer.h`, `wiring_stager.h`): Motorcontrol reads
+  `/storage/config.json` from its LittleFS partition at boot and drives motors
+  only if this library says the file is valid. Main-Controller runs the same
+  `parse_slot_config()` over wiring it receives from the backend before
+  forwarding it. Apart from the test table, the rest of this file documents
+  this schema.
+- Main-Controller device settings (`device_config.h`, schema v4,
+  `parse_device_config()` in `device_config_parser.h`): every field has a
+  default, and a bad field falls back to it instead of rejecting the file;
+  schema and ranges are documented in those headers. `broker_endpoint()`
+  (`broker_endpoint.h`) decides whether config.json or activation supplies the
+  broker address.
 
 ## Rules
 

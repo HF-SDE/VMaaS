@@ -35,7 +35,7 @@ namespace vmaas
         bool disable_pins = false; ///< Drive every nENABLE pin of `slot` HIGH.
         bool start_steps = false;  ///< Start the step generator for `steps` pulses.
         bool stop_steps = false;   ///< Stop the step generator, whatever it is doing.
-        bool send_done = false;    ///< Send DONE for `slot`. Exactly once per run().
+        bool send_done = false;    ///< Send DONE for `slot`. At most once per run(): only when the vend completes, never after STOP.
         uint8_t slot = 0;          ///< The slot the pin actions refer to.
         uint32_t steps = 0;        ///< Pulses to emit when start_steps is set.
     };

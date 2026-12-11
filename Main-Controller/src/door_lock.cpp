@@ -20,13 +20,15 @@ namespace
     esp_timer_handle_t release_timer = nullptr;
 
     /**
-     * Guards `released` and `release_deadline_us`. Both are written by
-     * pulse() on the caller's task and read - and sometimes written - by
-     * on_release_timer() on the esp_timer task, and release_deadline_us is a
-     * 64-bit value, so `volatile` alone would neither prevent a torn read on
-     * a 32-bit core nor give either task a guarantee about when the other's
-     * write becomes visible. A spinlock costs nothing here: both sides only
-     * ever hold it for a couple of assignments.
+     * Guards `released` and `release_deadline_us`. pulse() writes both on the
+     * caller's task, and lock_now() clears both, including when
+     * on_release_timer() calls it on the esp_timer task. on_release_timer()
+     * reads release_deadline_us; is_released() reads `released`.
+     * release_deadline_us is a 64-bit value, so `volatile` alone would
+     * neither prevent a torn read on a 32-bit core nor give either task a
+     * guarantee about when the other's write becomes visible. A spinlock
+     * costs nothing here: both sides only ever hold it for a couple of
+     * assignments.
      */
     portMUX_TYPE state_lock = portMUX_INITIALIZER_UNLOCKED;
     bool released = false;

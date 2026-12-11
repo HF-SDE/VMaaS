@@ -18,8 +18,6 @@ export const createCheckoutSessionSchema = z.object({
   }),
 });
 
-export type CreateCheckoutSessionBody = z.infer<typeof createCheckoutSessionSchema>["body"];
-
 /**
  * `GET /api/subscriptions/invoices`. Request-shaped so it runs through
  * `validate()` like every other schema, and every field stays optional — a bare
@@ -36,5 +34,3 @@ export const getInvoicesPageSchema = z.object({
     startingAfter: z.string().optional(),
   }),
 });
-
-export type GetInvoicesPageQuery = z.infer<typeof getInvoicesPageSchema>["query"];

@@ -5,11 +5,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type TenantData, createTenantWithData } from "./fixtures";
 
 let a: TenantData;
-let b: TenantData;
 
 beforeAll(async () => {
   a = await createTenantWithData("A");
-  b = await createTenantWithData("B");
+  await createTenantWithData("B");
 });
 
 describe("sales are isolated between tenants", () => {

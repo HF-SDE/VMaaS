@@ -5,9 +5,17 @@
 import { DEFAULT_GRID_SIZE } from "./constants"
 import type { Cell, Edge, EditorSlot, Layout, Rect } from "./types"
 
-export function layoutFromSlots(slots: EditorSlot[], stepsPerVend: number): Layout {
+export function layoutFromSlots(
+  slots: EditorSlot[],
+  stepsPerVend: number
+): Layout {
   if (slots.length === 0) {
-    return { slots, columns: DEFAULT_GRID_SIZE, rows: DEFAULT_GRID_SIZE, stepsPerVend }
+    return {
+      slots,
+      columns: DEFAULT_GRID_SIZE,
+      rows: DEFAULT_GRID_SIZE,
+      stepsPerVend,
+    }
   }
 
   return {

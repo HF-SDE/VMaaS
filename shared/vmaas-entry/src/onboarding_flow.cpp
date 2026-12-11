@@ -4,8 +4,6 @@
  */
 #include "onboarding_flow.h"
 
-#include <cstring>
-
 #include <cstdio>
 
 namespace vmaas

@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import type { ZodType } from "zod/v4";
 
+import { applyParsedRequest } from "./validate";
+
 /**
  * As `validate`, but its 400 keeps the full path of every issue.
  *
@@ -33,18 +35,7 @@ export function validateDetailed<T extends ZodType>(schema: T) {
       return;
     }
 
-    const parsed = result.data as { body?: unknown; query?: unknown; params?: unknown };
-    if (parsed.body !== undefined) req.body = parsed.body;
-    // Express 5 defines `query` as a getter-only accessor on the request
-    // prototype, so assigning to it throws. Same treatment as in `validate`.
-    if (parsed.query !== undefined)
-      Object.defineProperty(req, "query", {
-        value: parsed.query,
-        writable: true,
-        configurable: true,
-        enumerable: true,
-      });
-    if (parsed.params !== undefined) req.params = parsed.params as typeof req.params;
+    applyParsedRequest(req, result.data);
 
     next();
   };

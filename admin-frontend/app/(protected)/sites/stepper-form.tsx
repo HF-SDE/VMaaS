@@ -4,7 +4,7 @@ import { useId, useState } from "react"
 import dynamic from "next/dynamic"
 import { useForm } from "@tanstack/react-form"
 import { cn } from "cn"
-import { ArrowBigDown, Check, Loader2, MapPin } from "lucide-react"
+import { Check, Loader2, MapPin } from "lucide-react"
 import { toast } from "sonner"
 
 import { createSiteSchema } from "@vmaas/shared/schemas"

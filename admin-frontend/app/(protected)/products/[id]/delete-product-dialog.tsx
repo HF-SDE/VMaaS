@@ -1,7 +1,6 @@
 "use client"
 
 import { useTransition } from "react"
-import { useRouter } from "next/navigation"
 import { Loader2, Trash2 } from "lucide-react"
 
 import {
@@ -28,7 +27,6 @@ export function DeleteProductDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const router = useRouter()
   const [isDeleting, startDeleting] = useTransition()
 
   function confirm() {

@@ -23,9 +23,11 @@ namespace vmaas
      * - A string longer than its buffer gives OutOfRange and keeps the
      *   default. Values are never silently truncated: a shortened hostname or
      *   machine id is worse than none, because it looks plausible in a log.
-     * - timings must be 1-600000 ms. Zero is
-     *   rejected: a zero debounce or timeout makes the keypad unusable and a
-     *   caller has no way to notice.
+     * - keypad_debounce_ms, slot_entry_timeout_ms and
+     *   slot_entry_result_hold_ms must be 1-600000 ms. Zero is rejected: a
+     *   zero debounce or timeout makes the keypad unusable and a caller has no
+     *   way to notice. door_unlock_ms must be 100-2000 ms, and
+     *   dispense_timeout_ms 0-600000 ms, where 0 disables the timeout.
      * - Invalid JSON, a nullptr, a non-object root, or nesting deeper than
      *   MAX_NESTING_DEPTH gives json_valid == false, one InvalidJson issue and
      *   json_error_offset set. The depth check runs before cJSON recurses, so

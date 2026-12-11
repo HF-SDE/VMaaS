@@ -199,8 +199,6 @@ export async function respondToInviteController(req: Request, res: Response) {
 export async function removeMemberController(req: Request, res: Response) {
   const { tenantId } = req;
   const userId = req.params.userId as string;
-  console.log("🚀 ~ removeMemberController ~ req:", req.params);
-  console.log("🚀 ~ removeMemberController ~ tenantId:", tenantId);
 
   const result = await removeMemberService(tenantId!, userId);
   if (!result.ok) {

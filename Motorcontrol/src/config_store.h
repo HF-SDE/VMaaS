@@ -21,7 +21,7 @@ namespace config_store
     {
         vmaas::SlotConfig config; ///< Validated slot table. Only meaningful when ok.
         bool ok;              ///< true: the table may drive motors. false: see reason.
-        char reason[40];      ///< Short cause for logs, e.g. "config.json missing" or "slots[2].pin OutOfRange".
+        char reason[40];      ///< Short cause for logs, e.g. "config.json missing" or "slots[2].pins[0] OutOfRange".
     };
 
     /**

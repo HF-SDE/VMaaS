@@ -51,9 +51,10 @@ namespace
     /**
      * @brief Guards every access to PATH/TMP_PATH, created by begin().
      *
-     * Task 9's purchase task calls append() from the main loop while Task
-     * 10's drain task calls peek()/drop_first() from its own FreeRTOS task,
-     * deliberately, so a slow HTTPS POST cannot stall a customer mid-payment.
+     * purchase_task calls append() from the main loop while its outbox
+     * drain task (drain_task in purchase_task.cpp) calls peek()/drop_first()
+     * from its own FreeRTOS task, deliberately, so a slow HTTPS POST cannot
+     * stall a customer mid-payment.
      * Without this lock, drop_first()'s rewrite-in-place (read PATH, write
      * TMP_PATH, remove PATH, rename TMP_PATH) can interleave with a
      * concurrent append(): the drain task's std::remove(PATH) can delete a

@@ -10,7 +10,7 @@
     "@sentry/node",
     "^(react|next).*",
     "^@/components/(.*)$",
-    "^@/(services|features|utils|helpers|redux|hooks|helpers|data)/(.*)$",
+    "^@/(services|features|utils|helpers|redux|hooks|data)/(.*)$",
     "^@/(.*)$",
     "<THIRD_PARTY_MODULES>",
     "^[./]",

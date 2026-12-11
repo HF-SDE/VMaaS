@@ -27,17 +27,17 @@ namespace
     constexpr size_t CERT_LEN = 2048;
     constexpr size_t KEY_LEN = 2048;
 
-    // Must stay >= activation.cpp's CA_PEM_LEN (2560): both read the very
+    // Must stay >= device_api.cpp's api_ca_pem (2560): both read the very
     // same config_store::API_CA_PATH file, and vmaas::fs::read_text_file()
     // refuses a file that does not fit rather than truncating it. If this
-    // buffer were smaller than activation's, a private CA PEM sized between
-    // the two limits would let activation succeed while this reader silently
-    // got have_ca = false and fell back to esp_crt_bundle_attach - the
-    // Mozilla bundle, which cannot verify a private CA. The machine would
-    // then activate but never manage to report a single event, with nothing
-    // but TLS errors in a log to explain why. The two constants are kept in
-    // step by value, not by a shared symbol, because activation.cpp is out
-    // of scope for this module.
+    // buffer were smaller than device_api's, a private CA PEM sized between
+    // the two limits would let activation (which goes through device_api)
+    // succeed while this reader silently got have_ca = false and fell back
+    // to esp_crt_bundle_attach - the Mozilla bundle, which cannot verify a
+    // private CA. The machine would then activate but never manage to
+    // report a single event, with nothing but TLS errors in a log to
+    // explain why. The two constants are kept in step by value, not by a
+    // shared symbol, because device_api.cpp is out of scope for this module.
     constexpr size_t CA_LEN = 2560;
     constexpr size_t URL_LEN = 256;
 

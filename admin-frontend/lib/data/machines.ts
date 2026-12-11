@@ -14,10 +14,9 @@ export type Machine = {
   createdAt: string
 }
 
-/**
- * `tenantId` must come from a lib/dal.ts `require*` gate. The backend re-checks
- * membership and permissions, so passing a foreign tenant 403s rather than leaking.
- */
+/** Tenant scope rides on the session's activeTenantId; the backend re-checks
+ *  membership and MACHINE_READ, so there is nothing to pass and nothing to trust
+ *  from a caller. */
 export async function getMachines(): Promise<Machine[]> {
   const [error, machines] = await fetchData<Machine[]>("/api/machines")
   if (error) {

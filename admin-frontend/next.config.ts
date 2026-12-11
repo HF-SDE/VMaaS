@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs"
 import type { NextConfig } from "next"
 import path from "node:path"
 
@@ -53,4 +53,4 @@ export default process.env.NODE_ENV !== "production"
           removeDebugLogging: true,
         },
       },
-    });
+    })

@@ -38,14 +38,14 @@ const MEMBER_INCLUDE = {
 export type MemberListItem = Prisma.UserRoleGetPayload<{ include: typeof MEMBER_INCLUDE }>;
 
 /**
- * Only the paginated read answers a `Result` tuple so far — the rest of this
- * file still throws `APIError`. New work here follows the products slice
- * (`products.service.ts`), so the reasons a caller has to handle are named
- * values its controller switches on exhaustively.
+ * The paginated read and the invitation services answer a `Result` tuple; the
+ * rest of this file still returns `{ ok, error, status }` objects or bare rows,
+ * and `updateMemberRoleService` throws `APIError`. New work here follows the
+ * products slice (`products.service.ts`), so the reasons a caller has to handle
+ * are named values its controller switches on exhaustively.
  */
 export type UnknownMemberError = { reason: "UNKNOWN_ERROR"; message: string };
 export type InviteRoleNotFoundError = { reason: "INVITE_ROLE_NOT_FOUND"; message: string };
-export type InviteUserNotFoundError = { reason: "INVITE_USER_NOT_FOUND"; message: string };
 export type AlreadyMemberError = { reason: "ALREADY_MEMBER"; message: string };
 export type InviteNotFoundError = { reason: "INVITE_NOT_FOUND"; message: string };
 export type InviteExpiredError = { reason: "INVITE_EXPIRED"; message: string };
@@ -177,9 +177,9 @@ export async function createTenantService(userId: string, name: string) {
  * Invite a user to the tenant.
  *
  * Every way this can fail is a named reason rather than a throw, because the
- * dialog that calls it words each one differently — "no account with that
- * email" is the one a user actually hits, and it has to be tellable apart from
- * a role that went missing between the page load and the submit.
+ * dialog that calls it words each one differently — "already a member" has to
+ * be tellable apart from a role that went missing between the page load and
+ * the submit, and from a mail outage.
  *
  * Re-inviting someone who already has a pending invite is not a failure: the
  * upsert re-points it at the role just picked and the invite stands.

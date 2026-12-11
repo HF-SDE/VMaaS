@@ -46,22 +46,20 @@ type KpiCardProps = {
   label: string
   /** The figure itself — a node, not a string, so a card can colour it. */
   value: ReactNode
-  /** Top-right slot, a <TrendBadge> on the cards that have a window. */
+  /** Top-right slot, e.g. a <TrendBadge>. */
   action?: ReactNode
   /** The one line that says what the figure means. */
   headline: ReactNode
   /** The supporting line under it, in muted type. */
   detail: ReactNode
-  /** Whether the card should render in a compact style. */
-  compact?: boolean
-  /** The large text displayed prominently in the card. */
-  megaText?: ReactNode
+  /** Renders the figure one size larger (text-3xl) even on a narrow card. */
+  megaText?: boolean
 }
 
 /**
- * The shell all four cards share, so they cannot drift apart in type size or
- * spacing. It holds no data and makes no decisions: each card works out its own
- * figures and hands them over already formatted.
+ * The shell the status, sales and alerts cards share, so they cannot drift
+ * apart in type size or spacing. It holds no data and makes no decisions: each
+ * card works out its own figures and hands them over already formatted.
  */
 export function KpiCard({
   label,

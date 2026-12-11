@@ -56,7 +56,10 @@ export function priceSyncNotices(
   return notices
 }
 
-const pending = new Map<string,{ machineName: string; timer: ReturnType<typeof setTimeout> }>()
+const pending = new Map<
+  string,
+  { machineName: string; timer: ReturnType<typeof setTimeout> }
+>()
 
 function failed(commandId: string, machineName: string) {
   toast.error(`The update did not reach ${machineName}. See Alerts.`, {

@@ -223,8 +223,8 @@ namespace
      * "{"source":"keypad","clock":"estimated"}", not be replaced by
      * "{"clock":"estimated"}" outright. Replacing it would erase every field
      * an offline event was written to preserve in the first place - exactly
-     * the events this design exists to keep. Spec 5.3: the payload gains the
-     * field, it does not lose the rest.
+     * the events this design exists to keep. The payload gains the
+     * field; it does not lose the rest.
      *
      * @param payload Object payload exactly as stored, e.g. "{}" or "{\"source\":\"keypad\"}".
      * @return false when payload is not a JSON object, or the splice does not fit @p cap.

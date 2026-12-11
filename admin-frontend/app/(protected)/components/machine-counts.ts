@@ -17,8 +17,11 @@ export type MachineCounts = {
   needsService: number
 }
 
-export function machineCounts(machines: readonly { status: machine_status }[] | null): MachineCounts {
-  const count = (status: machine_status) => machines?.filter((m) => m.status === status).length ?? 0
+export function machineCounts(
+  machines: readonly { status: machine_status }[] | null
+): MachineCounts {
+  const count = (status: machine_status) =>
+    machines?.filter((m) => m.status === status).length ?? 0
 
   const offline = count("offline")
   const error = count("error")

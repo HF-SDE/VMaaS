@@ -11,11 +11,14 @@ import { machineCounts } from "../machine-counts"
 
 type MachineRow = NonNullable<Parameters<typeof machineCounts>[0]>[number]
 
-const machines = (...statuses: string[]) => statuses.map((status) => ({ status }) as MachineRow)
+const machines = (...statuses: string[]) =>
+  statuses.map((status) => ({ status }) as MachineRow)
 
 describe("machineCounts", () => {
   it("counts never_seen apart from offline", () => {
-    const counts = machineCounts(machines("never_seen", "never_seen", "offline"))
+    const counts = machineCounts(
+      machines("never_seen", "never_seen", "offline")
+    )
 
     expect(counts.neverSeen).toBe(2)
     expect(counts.offline).toBe(1)
@@ -36,6 +39,12 @@ describe("machineCounts", () => {
   it("reports zeroes rather than throwing when the machines could not be loaded", () => {
     const counts = machineCounts(null)
 
-    expect(counts).toMatchObject({ online: 0, offline: 0, error: 0, neverSeen: 0, needsService: 0 })
+    expect(counts).toMatchObject({
+      online: 0,
+      offline: 0,
+      error: 0,
+      neverSeen: 0,
+      needsService: 0,
+    })
   })
 })

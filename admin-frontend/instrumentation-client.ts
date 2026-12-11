@@ -1,8 +1,8 @@
 // This file configures the initialization of Sentry on the client.
-// The added config here will be used whenever a users loads a page in their browser.
+// The added config here will be used whenever a user loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from "@sentry/nextjs";
+import * as Sentry from "@sentry/nextjs"
 
 // Only report from production. Next inlines NODE_ENV into the client bundle, so
 // outside production this init is dropped at build time.
@@ -30,7 +30,7 @@ if (process.env.NODE_ENV === "production") {
       // userInfo: false,
       // httpBodies: [],
     },
-  });
+  })
 }
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart

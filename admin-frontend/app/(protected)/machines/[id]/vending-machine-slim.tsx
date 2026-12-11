@@ -7,8 +7,6 @@ export interface VendingMachineProps extends React.HTMLAttributes<HTMLDivElement
   status?: string
   /** Classes for the content inside the display window. */
   windowClassName?: string
-  /** Optional real controls to replace the decorative keypad and coin slot. */
-  controls?: React.ReactNode
 }
 
 /**
@@ -18,11 +16,10 @@ export interface VendingMachineProps extends React.HTMLAttributes<HTMLDivElement
  */
 export function VendingMachineSlim({
   children,
-  label = "Ur mom machine",
+  label = "Vending machine",
   status = "Ready",
   className,
   windowClassName,
-  controls = <DecorativeControls />,
   ...props
 }: VendingMachineProps) {
   return (
@@ -87,50 +84,3 @@ export function VendingMachineSlim({
     </div>
   )
 }
-
-function DecorativeControls() {
-  return (
-    // These are decoration, so they are neither buttons nor keyboard stops.
-    <div aria-hidden="true" className="flex flex-col gap-5">
-      <div className="grid grid-cols-3 gap-1">
-        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"].map(
-          (key) => (
-            <span
-              key={key}
-              className="flex h-6 items-center justify-center rounded border border-border bg-background font-mono text-[10px] text-muted-foreground shadow-sm"
-            >
-              {key}
-            </span>
-          )
-        )}
-      </div>
-      <div className="flex flex-col items-center gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-muted shadow-inner">
-          <div className="h-5 w-1 rounded-full bg-zinc-900" />
-        </div>
-        <span className="text-[9px] tracking-widest text-muted-foreground uppercase">
-          Coin
-        </span>
-      </div>
-      <div className="rounded-md border border-border bg-muted p-2">
-        <div className="h-1.5 rounded-full bg-zinc-900" />
-      </div>
-    </div>
-  )
-}
-
-/* Usage (inside a project with Tailwind and the shadcn theme configured):
-
-import { VendingMachine } from "./vending-machine";
-
-export default function Example() {
-  return (
-    <VendingMachine label="SNACKS" windowClassName="p-3">
-      <YourComponent />
-    </VendingMachine>
-  );
-}
-
-Optional: pass `controls={<YourControls />}` to add real side-panel actions.
-In Next.js, put event handlers in your own Client Component.
-*/

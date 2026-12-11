@@ -1,7 +1,10 @@
 #pragma once
 /**
  * @file storage.h
- * @brief LittleFS mounting and whole-file reading, shared by both controllers.
+ * @brief LittleFS mounting, whole-file reading and atomic whole-file writing,
+ *        shared by both controllers.
+ *
+ * LittleFsPort, the vmaas-events FilePort over this mount, is in file_io.h.
  */
 #include <cstddef>
 
@@ -11,7 +14,7 @@ namespace vmaas::fs
     /**
      * @brief Mount a LittleFS partition.
      *
-     * Never formats: a partition that will not mount. Logs the failure, or the usage on success.
+     * Never formats: a partition that will not mount is reported, not wiped. Logs the failure, or the usage on success.
      *
      * @param partition_label Name in partitions.csv, e.g. "storage".
      * @param mount_point VFS path, e.g. "/storage".

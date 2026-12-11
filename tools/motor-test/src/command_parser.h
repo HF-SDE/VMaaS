@@ -29,7 +29,7 @@ namespace motortest
     enum class ParseError
     {
         None,
-        UnknownCommand, ///< First word is not run/stop/pins.
+        UnknownCommand, ///< First word is not run/slow/stop/pins.
         MissingPin,
         MissingSteps,
         MissingInterval,

@@ -25,7 +25,7 @@ type ProductActionsProps = {
   name: string
   price: number
   archived: boolean
-  /** How many machine slots stock the product. Above zero, it cannot be deleted. */
+  /** False once slots or sales reference the product; it cannot be deleted then. */
   canDelete: boolean
 }
 
@@ -52,7 +52,7 @@ export function ProductActions({
     startArchiving(async () => {
       const path = `/api/products/${id}/${archived ? "unarchive" : "archive"}`
 
-      const [error, product] = await fetchData<ProductDetail>(path, {
+      const [error] = await fetchData<ProductDetail>(path, {
         method: "POST",
       })
 
@@ -95,6 +95,7 @@ export function ProductActions({
             })
             if (error) {
               toast.error(productWriteErrorMessage(error.status))
+              return
             }
             toast.success(`"${name}" deleted.`)
             setDeleteOpen(false)

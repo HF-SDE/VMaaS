@@ -10,6 +10,8 @@ import { err, HttpError, ok, Result } from "@vmaas/shared/lib/error-handling"
 
 const NO_WRITE_ACCESS = "You do not have permission to change members."
 
+export type RemoveMemberResult = Result<HttpError, unknown>
+
 /**
  * Removes a member from the **active** tenant.
  *
@@ -23,8 +25,6 @@ const NO_WRITE_ACCESS = "You do not have permission to change members."
  * a redirect from the gate still throws, which is what sends a denied user to
  * /forbidden.
  */
-export type RemoveMemberResult = Result<HttpError, unknown>
-
 export async function removeMember(
   userId: string
 ): Promise<RemoveMemberResult> {

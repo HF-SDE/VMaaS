@@ -20,7 +20,7 @@ logic, the debounce and the ghosting rule all run as host tests on a PC.
 
 In key-map order: `KEYPAD_ROWS = {26, 19, 14, 27}`, `KEYPAD_COLS = {23, 25, 18}`.
 
-SparkFun changed this part's pinout between revisions, so use the tool  `tools/keypad_discover.py` to measure what pins are what.
+SparkFun changed this part's pinout between revisions, so use the tool `tools/keypad_discover.py` to measure what pins are what.
 
 There is no VCC and no GND on the header. Every one of the seven wires is
 signal.

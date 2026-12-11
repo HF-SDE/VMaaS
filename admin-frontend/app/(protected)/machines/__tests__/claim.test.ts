@@ -19,10 +19,16 @@ describe("claimErrorMessage", () => {
   })
 
   it("matches the section's wording for the shared statuses", () => {
-    expect(claimErrorMessage(401)).toBe("Your session has expired. Sign in again.")
-    expect(claimErrorMessage(403)).toBe("You do not have permission to change machines.")
+    expect(claimErrorMessage(401)).toBe(
+      "Your session has expired. Sign in again."
+    )
+    expect(claimErrorMessage(403)).toBe(
+      "You do not have permission to change machines."
+    )
     expect(claimErrorMessage(400)).toBe("Check the fields and try again.")
-    expect(claimErrorMessage(500)).toBe("An unexpected error occurred. Please try again.")
+    expect(claimErrorMessage(500)).toBe(
+      "An unexpected error occurred. Please try again."
+    )
   })
 
   it("words any 5xx as the generic failure", () => {
@@ -31,9 +37,15 @@ describe("claimErrorMessage", () => {
     // response.statusText in `reason`, which is "Bad Gateway" rather than a
     // symbol, and empty over HTTP/2. Throwing here would turn a gateway blip
     // into an unhandled rejection in the dialog.
-    expect(claimErrorMessage(502)).toBe("An unexpected error occurred. Please try again.")
-    expect(claimErrorMessage(503)).toBe("An unexpected error occurred. Please try again.")
-    expect(claimErrorMessage(504)).toBe("An unexpected error occurred. Please try again.")
+    expect(claimErrorMessage(502)).toBe(
+      "An unexpected error occurred. Please try again."
+    )
+    expect(claimErrorMessage(503)).toBe(
+      "An unexpected error occurred. Please try again."
+    )
+    expect(claimErrorMessage(504)).toBe(
+      "An unexpected error occurred. Please try again."
+    )
   })
 
   it("throws on a status the endpoint cannot answer", () => {

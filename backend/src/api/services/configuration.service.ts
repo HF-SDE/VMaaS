@@ -233,11 +233,6 @@ export type ConfigurationListResult = {
 };
 
 /**
- * The published history of one machine, newest first, for the rollback
- * control, plus whether the machine's current rows have drifted from the
- * newest published version, for the "what's live vs. what's stored" banner.
- */
-/**
  * Publishes a machine's current prices and stock as the next version, for the
  * customer's own edits (slot price, product or quantity, product price,
  * confirmed count).
@@ -368,6 +363,11 @@ export async function publishSlotStateForProductService(
   return outcomes;
 }
 
+/**
+ * The published history of one machine, newest first, for the rollback
+ * control, plus whether the machine's current rows have drifted from the
+ * newest published version, for the "what's live vs. what's stored" banner.
+ */
 export async function listConfigurationsService(
   machineId: string,
 ): Promise<Result<PublishError, ConfigurationListResult>> {

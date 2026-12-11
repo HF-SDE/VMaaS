@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 import type { EditorSlot } from "../types"
-import { BOARD_GPIO_MESSAGE, isBoardGpio, isReservedGpio, MAX_OUTPUT_GPIO, RESERVED_GPIO_MESSAGE } from "@vmaas/shared/lib/gpio"
+import {
+  BOARD_GPIO_MESSAGE,
+  isBoardGpio,
+  isReservedGpio,
+  MAX_OUTPUT_GPIO,
+  RESERVED_GPIO_MESSAGE,
+} from "@vmaas/shared/lib/gpio"
 
 /** One WIRING_SLOT UART frame holds slot + pin_count + six pin bytes. */
 const MAX_PINS = 6
@@ -20,7 +26,11 @@ interface SlotInspectorProps {
   onChange: (slot: EditorSlot) => void
 }
 
-export function SlotInspector({ slot, usedPins, onChange }: SlotInspectorProps) {
+export function SlotInspector({
+  slot,
+  usedPins,
+  onChange,
+}: SlotInspectorProps) {
   const [draft, setDraft] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -73,7 +83,10 @@ export function SlotInspector({ slot, usedPins, onChange }: SlotInspectorProps) 
 
   function removePin(number: number) {
     if (!slot) return
-    onChange({ ...slot, pins: slot.pins.filter((pin) => pin.number !== number) })
+    onChange({
+      ...slot,
+      pins: slot.pins.filter((pin) => pin.number !== number),
+    })
   }
 
   return (
@@ -84,12 +97,16 @@ export function SlotInspector({ slot, usedPins, onChange }: SlotInspectorProps) 
         <p className="text-xs text-muted-foreground">Motor pins</p>
         {slot.pins.length === 0 && (
           <p className="text-xs text-destructive">
-            Not wired. The machine cannot be published until every slot has a pin.
+            Not wired. The machine cannot be published until every slot has a
+            pin.
           </p>
         )}
         <ul className="space-y-1">
           {slot.pins.map((pin) => (
-            <li key={pin.number} className="flex items-center justify-between text-sm">
+            <li
+              key={pin.number}
+              className="flex items-center justify-between text-sm"
+            >
               <span>GPIO {pin.number}</span>
               <Button
                 type="button"
@@ -119,7 +136,13 @@ export function SlotInspector({ slot, usedPins, onChange }: SlotInspectorProps) 
           placeholder="GPIO"
           aria-label="GPIO number"
         />
-        <Button type="button" variant="outline" size="icon" aria-label="Add pin" onClick={addPin}>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label="Add pin"
+          onClick={addPin}
+        >
           <Plus className="h-4 w-4" />
         </Button>
       </div>

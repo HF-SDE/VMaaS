@@ -3,12 +3,12 @@
 Usage: python tools/keypad_discover.py COM6
 
 Flash the discovery firmware first:
-    pio run -e keypad-discover -t upload
+    pio run -t upload        (from tools/keypad-discover)
 
 The SparkFun COM-14662 pinout changed between revisions, so rather than trust
 a datasheet this asks you to press all twelve keys in order and watches which
-pin pair each one closes. A pin that appears in four pairs is a row; one that
-appears in three is a column. Uses pyserial, which ships with PlatformIO's
+pin pair each one closes. A pin that appears in three pairs is a row; one that
+appears in four is a column. Uses pyserial, which ships with PlatformIO's
 penv python.
 """
 import sys

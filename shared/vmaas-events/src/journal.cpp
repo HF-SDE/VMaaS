@@ -64,7 +64,8 @@ namespace
         return true;
     }
 
-    /// Counts unacked records, to work out how many must go when nothing is acked.
+    /// Counts unacked records, to work out how many must go when the file is
+    /// still over the cap after the acknowledged ones were dropped.
     struct CountCtx
     {
         uint32_t after;
@@ -161,7 +162,7 @@ namespace vmaas::events
         return save_cursor();
     }
 
-    bool Journal::rewrite_keeping_after(uint32_t keep_after, uint32_t* kept_out)
+    bool Journal::rewrite_keeping_after(uint32_t keep_after)
     {
         char tmp[96];
         const int n = std::snprintf(tmp, sizeof(tmp), "%s%s", jsonl_, tmp_suffix_);
@@ -177,7 +178,6 @@ namespace vmaas::events
 
         if (!fs_.rename(tmp, jsonl_)) return false;
 
-        if (kept_out != nullptr) *kept_out = ctx.kept;
         return true;
     }
 
@@ -186,7 +186,7 @@ namespace vmaas::events
         const long bytes = fs_.size(jsonl_);
         if (bytes < 0 || static_cast<size_t>(bytes) < cap_bytes_) return false;
 
-        if (!rewrite_keeping_after(acked_, nullptr)) return false;
+        if (!rewrite_keeping_after(acked_)) return false;
 
         const long after_pass1 = fs_.size(jsonl_);
         if (after_pass1 >= 0 && static_cast<size_t>(after_pass1) < cap_bytes_)
@@ -202,7 +202,7 @@ namespace vmaas::events
         {
             const uint32_t dropping = (c.count + 1) / 2;
             const uint32_t keep_after = c.lowest + dropping - 1;
-            if (rewrite_keeping_after(keep_after, nullptr)) dropped_ += dropping;
+            if (rewrite_keeping_after(keep_after)) dropped_ += dropping;
         }
         save_cursor();
         return true;

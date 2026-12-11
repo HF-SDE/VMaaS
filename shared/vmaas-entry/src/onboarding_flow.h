@@ -60,7 +60,7 @@ namespace vmaas
         Connecting,
         WrongPassword,
         Connected,
-        CodeEntry,      ///< The twelve-character setup code.
+        CodeEntry,      ///< The eight-digit setup code (ONBOARDING_CODE_LEN).
         Activating,     ///< Waiting on the driver's activation attempt.
         Activated,      ///< Green hold, then the sales loop.
         CodeRejected,   ///< 5 returns to an empty code field.
@@ -177,7 +177,7 @@ namespace vmaas
          * @brief Report what the driver's activation attempt did.
          *
          * A rejection clears the code field; an unreachable API does not,
-         * because the twelve characters were not the problem.
+         * because the eight digits were not the problem.
          * @param outcome Result from the platform, or the transport failure.
          */
         void on_activation_result(ActivationOutcome outcome);
@@ -203,7 +203,9 @@ namespace vmaas
          * @brief Advances the BLE row cycle and the timed screens.
          * @param now_ms Caller's monotonic clock in milliseconds.
          * @return The current state. `done` becomes true once the green
-         *         Connected hold has elapsed.
+         *         Connected hold has elapsed when no activation is needed, or
+         *         once the green Activated hold has elapsed after a
+         *         successful activation; never on the CannotActivate screen.
          */
         FlowState tick(uint32_t now_ms);
 
