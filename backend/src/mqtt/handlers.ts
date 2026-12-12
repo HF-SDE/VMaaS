@@ -7,9 +7,9 @@ import type { ParsedTopic } from "./topics";
  * command. Configuration now goes over HTTP (`GET /api/device/configuration`,
  * mTLS), so nothing device-initiated arrives on MQTT any more.
  *
- * Every handler re-derives tenant, site and machine from the topic and checks
- * them against a machine row. Identifiers in the payload grant nothing, and a
- * message whose topic does not resolve is dropped.
+ * Every handler re-derives tenant and machine from the topic and checks them
+ * against a machine row (not the site: see acl.ts). Identifiers in the payload
+ * grant nothing, and a message whose topic does not resolve is dropped.
  *
  * The outcome lives in the command row and the event; no machine status column
  * is written here.
@@ -30,13 +30,12 @@ type HandlerTx = {
   machineEvent: { create(args: unknown): Promise<unknown> };
 };
 
-/** Confirms the topic's three identifiers describe a real, enabled machine. */
+/** Confirms the topic's tenant and machine describe a real, enabled machine. */
 async function resolveMachine(db: HandlerDb, topic: ParsedTopic) {
   return (await db.machine.findFirst({
     where: {
       id: topic.machineId,
       tenantId: topic.tenantId,
-      siteId: topic.siteId,
       disabledAt: null,
     },
     select: { id: true, tenantId: true, siteId: true },

@@ -3,6 +3,9 @@ import { z } from "zod/v4";
 const CONTACT_EMAIL_MESSAGE = { message: "contact email must be an email address" };
 const COUNTRY_CODE_MESSAGE = { message: "country code must be two letters, e.g. DK" };
 
+/** Checked after the upper-casing, so "dk" passes as "DK" while "12" does not. */
+const COUNTRY_CODE = /^[A-Z]{2}$/;
+
 /**
  * Optional free text on create.
  *
@@ -79,7 +82,7 @@ export const createSiteSchema = z.object({
       city: optionalText(),
       countryCode: optionalText()
         .transform((value) => value?.toUpperCase())
-        .pipe(z.string().length(2, COUNTRY_CODE_MESSAGE).optional()),
+        .pipe(z.string().regex(COUNTRY_CODE, COUNTRY_CODE_MESSAGE).optional()),
       contactName: optionalText(),
       contactPhone: optionalText(),
       contactEmail: optionalText().pipe(z.email(CONTACT_EMAIL_MESSAGE).optional()),
@@ -113,7 +116,7 @@ export const updateSiteSchema = z.object({
       city: updatableText(),
       countryCode: updatableText()
         .transform((value) => (typeof value === "string" ? value.toUpperCase() : value))
-        .pipe(z.string().length(2, COUNTRY_CODE_MESSAGE).nullable().optional()),
+        .pipe(z.string().regex(COUNTRY_CODE, COUNTRY_CODE_MESSAGE).nullable().optional()),
       contactName: updatableText(),
       contactPhone: updatableText(),
       contactEmail: updatableText().pipe(z.email(CONTACT_EMAIL_MESSAGE).nullable().optional()),

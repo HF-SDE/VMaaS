@@ -72,10 +72,15 @@ export function TeamSwitcher() {
                   key={tenant.name}
                   onClick={async () => {
                     const [error] = await switchTenant(tenant.id)
+                    // Reloading on a failure would wipe the toast before it
+                    // could be read, and the old organization is still open.
                     if (error) {
                       toast.error(
-                        "Failed to switch tenant - status: " + error.status
+                        error.status === 403
+                          ? "You are no longer a member of that organization."
+                          : "Could not switch organization. Please try again."
                       )
+                      return
                     }
                     location.reload()
                   }}

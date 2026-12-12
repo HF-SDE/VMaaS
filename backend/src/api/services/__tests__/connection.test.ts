@@ -31,21 +31,33 @@ const T_BEFORE = new Date("2025-12-31T23:59:00.000Z");
  * concurrency/ordering tests exercise the same guard the real database
  * evaluates, not a mock that always agrees with the caller.
  */
-function fakeDb(overrides: {
-  machine?: { id: string; tenantId: string | null; status: string; lastConnectionEventAt: Date | null } | null | (() => unknown);
-} = {}) {
+function fakeDb(
+  overrides: {
+    machine?:
+      | { id: string; tenantId: string | null; status: string; lastConnectionEventAt: Date | null }
+      | null
+      | (() => unknown);
+  } = {},
+) {
   const machineRow =
     overrides.machine === undefined
       ? { id: MACHINE, tenantId: TENANT, status: "online", lastConnectionEventAt: null as Date | null }
       : overrides.machine;
 
-  const findUnique =
-    typeof machineRow === "function" ? vi.fn(machineRow) : vi.fn(async (_args: unknown) => machineRow);
+  const findUnique = typeof machineRow === "function" ? vi.fn(machineRow) : vi.fn(async (_args: unknown) => machineRow);
 
   // Real row state this fake maintains, so `updateMany`'s WHERE can be
   // evaluated against it exactly like Postgres would — including the case
   // where an earlier call in the same test already moved it.
-  let row = typeof machineRow === "function" ? null : (machineRow as { id: string; tenantId: string | null; status: string; lastConnectionEventAt: Date | null } | null);
+  let row =
+    typeof machineRow === "function"
+      ? null
+      : (machineRow as {
+          id: string;
+          tenantId: string | null;
+          status: string;
+          lastConnectionEventAt: Date | null;
+        } | null);
 
   const create = vi.fn(async (_args: unknown) => ({}));
 
@@ -70,7 +82,8 @@ function fakeDb(overrides: {
       const satisfiesClause = (clause: { lastConnectionEventAt: null | { lt: Date } }) =>
         clause.lastConnectionEventAt === null
           ? row!.lastConnectionEventAt === null
-          : row!.lastConnectionEventAt !== null && row!.lastConnectionEventAt.getTime() < clause.lastConnectionEventAt.lt.getTime();
+          : row!.lastConnectionEventAt !== null &&
+            row!.lastConnectionEventAt.getTime() < clause.lastConnectionEventAt.lt.getTime();
 
       const notStale = (args.where.OR as { lastConnectionEventAt: null | { lt: Date } }[]).some(satisfiesClause);
       if (!notStale) return { count: 0 };
@@ -80,13 +93,25 @@ function fakeDb(overrides: {
     return { count: 1 };
   });
 
+  const resolveAlerts = vi.fn(async (_args: unknown) => ({ count: 1 }));
+
   const db = {
     machine: { findUnique, updateMany },
     machineEvent: { create },
-    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({ machine: { updateMany }, machineEvent: { create } })),
+    securityAlert: { updateMany: resolveAlerts },
+    $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ machine: { updateMany }, machineEvent: { create } }),
+    ),
   };
 
-  return { db: db as unknown as ConnectionDb & typeof db, findUnique, updateMany, create, getRow: () => row };
+  return {
+    db: db as unknown as ConnectionDb & typeof db,
+    findUnique,
+    updateMany,
+    create,
+    resolveAlerts,
+    getRow: () => row,
+  };
 }
 
 beforeEach(() => {
@@ -462,5 +487,38 @@ describe("recordConnectionEventService — offline alert", () => {
 
     expect(error).toEqual({ reason: "UNKNOWN_ERROR", message: "db down" });
     expect(broadcast).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordConnectionEventService — offline alerts close on reconnect", () => {
+  it("resolves the machine's open offline alerts when it comes back online", async () => {
+    const { db, resolveAlerts } = fakeDb({
+      machine: { id: MACHINE, tenantId: TENANT, status: "offline", lastConnectionEventAt: T0 },
+    });
+
+    await recordConnectionEventService(db, { clientId: MACHINE, status: "online", occurredAt: T1 });
+
+    expect(resolveAlerts).toHaveBeenCalledOnce();
+    const args = resolveAlerts.mock.calls[0][0] as { where: unknown; data: { resolvedAt: unknown } };
+    expect(args.where).toEqual({ machineId: MACHINE, type: "offline", resolvedAt: null });
+    expect(args.data.resolvedAt).toBeInstanceOf(Date);
+  });
+
+  it("leaves them open for a stale reconnect", async () => {
+    const { db, resolveAlerts } = fakeDb({
+      machine: { id: MACHINE, tenantId: TENANT, status: "offline", lastConnectionEventAt: T1 },
+    });
+
+    await recordConnectionEventService(db, { clientId: MACHINE, status: "online", occurredAt: T_BEFORE });
+
+    expect(resolveAlerts).not.toHaveBeenCalled();
+  });
+
+  it("does not touch alerts when the machine goes offline", async () => {
+    const { db, resolveAlerts } = fakeDb();
+
+    await recordConnectionEventService(db, { clientId: MACHINE, status: "offline", occurredAt: T0 });
+
+    expect(resolveAlerts).not.toHaveBeenCalled();
   });
 });

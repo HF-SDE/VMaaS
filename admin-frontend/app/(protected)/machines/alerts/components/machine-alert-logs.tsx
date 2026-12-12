@@ -9,10 +9,17 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDebounce } from "@/hooks/use-debounce"
 import { getAlertsPage } from "@/lib/data/alerts"
+import { cn } from "@/lib/utils"
 import type { MachineAlertRow } from "@vmaas/shared/types/machineAlert"
 
+import { alertsErrorMessage } from "../messages"
 import { AlertRow } from "./alert-row"
-import { EMPTY_FILTERS, type Filters, activeFilterCount } from "./alert-types"
+import {
+  EMPTY_FILTERS,
+  type Filters,
+  activeFilterCount,
+  alertMatches,
+} from "./alert-types"
 import { FilterPanel } from "./filter-panel"
 import { useAlertsWs } from "@/hooks/use-ws"
 
@@ -27,10 +34,20 @@ export function MachineAlertLogs() {
   const [showFilters, setShowFilters] = useState(false)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [searchQuery, setSearchQuery] = useState("")
-
-  useAlertsWs(({ body }) => setAlerts((prev) => [body, ...prev]))
+  const [error, setError] = useState<string | null>(null)
 
   const debouncedSearch = useDebounce(searchQuery, 300)
+
+  // Only an alert the current search and filters would list goes on top, and
+  // only once: it can already be here from a page fetched after it was raised.
+  useAlertsWs(({ body }) => {
+    if (!alertMatches(body, debouncedSearch, filters)) return
+    if (alerts.some((alert) => alert.id === body.id)) return
+
+    setAlerts((prev) => [body, ...prev])
+    setTotalCount((count) => count + 1)
+  })
+
   const sentinelRef = useRef<HTMLDivElement>(null)
 
   const fetchAlerts = useCallback(
@@ -51,15 +68,29 @@ export function MachineAlertLogs() {
         // refire the request every time `loading` settles, forever.
         if (error) {
           setHasMore(false)
+          setError(alertsErrorMessage(error.status))
           return
         }
 
-        setAlerts((prev) => (append ? [...prev, ...value.data] : value.data))
+        // Paging is by offset, so an alert that arrived live shifts the next
+        // page by one and its first row can be one already listed.
+        setAlerts((prev) => {
+          if (!append) return value.data
+          const listed = new Set(prev.map((alert) => alert.id))
+          return [
+            ...prev,
+            ...value.data.filter((alert) => !listed.has(alert.id)),
+          ]
+        })
         // The endpoint answers `pageCount`, not `hasMore` — a page past the last
         // one is the end of the log.
         setHasMore(value.page + 1 < value.pageCount)
         setTotalCount(value.totalCount)
         setCurrentPage(value.page)
+      } catch {
+        // No answer at all, e.g. the network is down.
+        setHasMore(false)
+        setError(alertsErrorMessage(0))
       } finally {
         setLoading(false)
       }
@@ -72,6 +103,7 @@ export function MachineAlertLogs() {
     setAlerts([])
     setCurrentPage(0)
     setHasMore(true)
+    setError(null)
     fetchAlerts(0, debouncedSearch, filters, false)
   }, [debouncedSearch, filters, fetchAlerts])
 
@@ -124,11 +156,16 @@ export function MachineAlertLogs() {
       </div>
 
       <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card md:flex-row">
-        {showFilters && (
-          <div className="overflow-hidden border-b border-border md:w-72 md:shrink-0 md:border-r md:border-b-0">
-            <FilterPanel filters={filters} onChange={setFilters} />
-          </div>
-        )}
+        {/* Hidden rather than unmounted: the machine and site pickers hold
+            the names of the chosen chips, which a remount would lose. */}
+        <div
+          className={cn(
+            "overflow-hidden border-b border-border md:w-72 md:shrink-0 md:border-r md:border-b-0",
+            !showFilters && "hidden"
+          )}
+        >
+          <FilterPanel filters={filters} onChange={setFilters} />
+        </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Column headers. The leading spacer and the trailing 2rem line the
@@ -149,13 +186,22 @@ export function MachineAlertLogs() {
               ))}
             </Accordion>
           ) : (
-            !loading && (
+            !loading &&
+            !error && (
               <div className="p-12 text-center">
                 <p className="text-muted-foreground">
                   No alerts match your search.
                 </p>
               </div>
             )
+          )}
+
+          {error && (
+            <div className="p-12 text-center">
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            </div>
           )}
 
           <div ref={sentinelRef} className="h-1 w-full" />

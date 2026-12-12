@@ -66,8 +66,9 @@ export async function acceptInviteAndEnter(
   const [switchError] = await switchTenant(result.tenantId)
   if (switchError) return switchError
 
-  // The new organization has no subscription yet, so this lands on /billing or
-  // /billing/locked rather than the dashboard — which is the intended flow.
+  // The access resolver takes it from here: the dashboard if the organization
+  // is paid up, otherwise /billing for an owner and /billing/locked for anyone
+  // else.
   redirect("/")
 }
 

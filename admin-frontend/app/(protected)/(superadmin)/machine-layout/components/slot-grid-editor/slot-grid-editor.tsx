@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type KeyboardEvent } from "react"
+import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react"
 import { toast } from "sonner"
 
 import { AxisLabels } from "./components/axis-labels"
@@ -18,6 +18,7 @@ import { createSavePayload } from "./save-payload"
 import type { EditorSlot } from "./types"
 import { fetchData } from "@/lib/data/data-fetch"
 import { findFloatingSlots } from "@vmaas/shared/lib/slot-layout"
+import { DEVICE_MAX_SLOT } from "@vmaas/shared/types/slot"
 
 import { PublishPanel } from "../publish-panel"
 import { saveLayoutErrorMessage } from "../../messages"
@@ -85,6 +86,19 @@ export function SlotGridEditor({
   async function save() {
     if (!history.isDirty) return
 
+    // New slots never get a number above DEVICE_MAX_SLOT, but a layout stored
+    // before that limit can still hold one, and the server refuses it.
+    const unaddressable = slots.filter(
+      (slot) => slot.slotNumber > DEVICE_MAX_SLOT
+    )
+    if (unaddressable.length > 0) {
+      const slotNumbers = unaddressable.map((slot) => `#${slot.slotNumber}`)
+      toast.error("The layout can't be saved", {
+        description: `The machine can only address slots 1-${DEVICE_MAX_SLOT}. Delete these slots and draw them again to give them a free number: ${slotNumbers.join(", ")}`,
+      })
+      return
+    }
+
     if (floatingSlots.length > 0) {
       setShowSaveErrors(true)
       const slotNumbers = floatingSlots.map((slot) => `#${slot.slotNumber}`)
@@ -126,22 +140,47 @@ export function SlotGridEditor({
     }
   }
 
+  // Set by Ctrl+S inside a field, and handled on the next render: the Steps
+  // field only hands its value over on blur, and save() has to see it.
+  const [saveRequested, setSaveRequested] = useState(false)
+  const saveFromEffect = useEffectEvent(save)
+  useEffect(() => {
+    if (!saveRequested) return
+    setSaveRequested(false)
+    saveFromEffect()
+  }, [saveRequested])
+
   /**
    * Save and undo/redo, anywhere inside the editor (so they also work right after pressing a button).
    * Not on window, since the page can show several editors.
    */
   function handleEditorKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (dragging.interaction) return
-    if (event.target instanceof HTMLInputElement) return
-    if (event.target instanceof HTMLTextAreaElement) return
     if (!(event.ctrlKey || event.metaKey)) return
 
     const key = event.key.toLowerCase()
+    const target = event.target
+    const inField =
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement
+
     if (key === "s") {
-      // Also stops the browser's own "Save page" dialog
+      // Also stops the browser's own "Save page" dialog, in a field too
       event.preventDefault()
-      save()
-    } else if (key === "z" && !event.shiftKey) {
+      if (inField) {
+        // Like clicking Save: leaving the field commits what it shows first
+        target.blur()
+        setSaveRequested(true)
+      } else {
+        save()
+      }
+      return
+    }
+
+    // Undo/redo inside a field stay the browser's own text undo
+    if (inField) return
+
+    if (key === "z" && !event.shiftKey) {
       event.preventDefault()
       history.undo()
     } else if ((key === "z" && event.shiftKey) || key === "y") {
@@ -198,7 +237,7 @@ export function SlotGridEditor({
       <p className="text-sm text-muted-foreground">
         Drag across empty cells to create a slot. Drag a slot to move it, or
         drag any of its sides to stretch it. Select a slot and press Delete to
-        remove it.
+        remove it. A machine can have up to {DEVICE_MAX_SLOT} slots.
       </p>
 
       <div className="flex flex-wrap items-start gap-3">
@@ -289,6 +328,7 @@ export function SlotGridEditor({
         machineId={machineId}
         layoutIsDirty={history.isDirty}
         savedRevision={savedRevision}
+        hasSlots={slots.length > 0}
       />
     </div>
   )

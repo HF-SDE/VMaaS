@@ -30,8 +30,8 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite member</DialogTitle>
           <DialogDescription>
-            Invite an existing VMaaS user to this tenant. They join once they
-            accept the invitation.
+            Invite someone to this tenant by email. They join once they accept
+            the invitation.
           </DialogDescription>
         </DialogHeader>
         <InviteMemberForm

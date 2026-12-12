@@ -10,6 +10,7 @@ import {
   STEPS_PER_VEND_MIN,
 } from "../lib/gpio";
 import { findFloatingSlots, hasOverlappingSlots } from "../lib/slot-layout";
+import { DEVICE_MAX_SLOT } from "../types/slot";
 
 /** The wording a form shows when the site picker was left empty: a blank picker
  *  sends `""`, which fails the uuid check, so this is what the user reads. */
@@ -158,10 +159,25 @@ const slotPinSchema = z.object({
   description: z.string().trim().max(60).optional(),
 });
 
+/**
+ * One slot of the layout.
+ *
+ * `slotNumber` stops at DEVICE_MAX_SLOT: the machine only holds prices for
+ * slots 1-32 and its motor board's wiring table only has room for 32, so a
+ * higher number could be stored but never sold.
+ *
+ * `capacity` is only used when the slot is new. An existing slot keeps its
+ * stored capacity, which the customer changes in the stock view (see
+ * `saveSlotLayoutService`).
+ */
 const slotLayoutSlotSchema = z
   .object({
     id: z.uuid({ message: "slot id must be a uuid" }).optional(),
-    slotNumber: z.number().int().min(1),
+    slotNumber: z
+      .number()
+      .int()
+      .min(1)
+      .max(DEVICE_MAX_SLOT, { message: `slot numbers must be 1-${DEVICE_MAX_SLOT}` }),
     beginX: coordinate,
     endX: coordinate,
     beginY: coordinate,

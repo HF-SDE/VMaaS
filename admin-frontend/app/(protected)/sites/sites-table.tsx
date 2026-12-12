@@ -9,6 +9,10 @@ import {
   DataTable,
   type DataTableInstance,
 } from "@/components/data-table-generic"
+import {
+  DEFAULT_ORDER_BY,
+  DEFAULT_ORDER_DIR,
+} from "@/components/ui/data-table-sort"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,8 +37,6 @@ import { fetchData } from "@/lib/data/data-fetch"
 const COLUMN_VISIBILITY_KEY = "sites-table:column-visibility"
 
 const DEFAULT_PAGE_SIZE = 10
-const DEFAULT_ORDER_BY = "createdAt"
-const DEFAULT_ORDER_DIR = "desc"
 
 // ---------------------------------------------------------------------------
 // Helpers

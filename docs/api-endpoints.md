@@ -521,10 +521,10 @@ opdateres, og gemte slots der ikke er med, slettes. **Auth · SuperAdmin.**
   stepsPerVend: number;  // heltal 1–65535, gemmes på maskinen
   slots: {
     id?: string;       // uuid, udelades for nye slots
-    slotNumber: number;
+    slotNumber: number;  // heltal 1–32 (maskinen kan kun prissætte slot 1–32)
     beginX: number; endX: number;   // 0-baseret, end ≥ begin
     beginY: number; endY: number;
-    capacity: number;  // heltal ≥ 0
+    capacity: number;  // heltal ≥ 0; bruges kun for nye slots, eksisterende slots beholder deres gemte kapacitet
     pins?: { number: number; description?: string }[];  // max 6, default []
   }[];
 }
@@ -788,7 +788,7 @@ Til produkt-pickeren. **`product:read`.**
 | `200` | `{ "success": true }` |
 | `400` | Valideringsfejl |
 | `404` | `{ "error": "Product not found" }` |
-| `409` | `{ "error": "Product is used by one or more slots" }` eller `{ "error": "Product is referenced by other data" }` |
+| `409` | `{ "error": "Product is used by one or more slots or sales" }` eller `{ "error": "Product is referenced by other data" }` |
 | `500` | `{ "error": "An unknown error occurred while deleting the product" }` |
 
 ### `POST /api/products/:id/archive` · `POST /api/products/:id/unarchive`
@@ -1197,7 +1197,7 @@ webhook melder det aktivt. **Ejer.**
 | `200` | `{ "url": string }` – send browseren hertil |
 | `400` | Valideringsfejl |
 | `403` | Ikke ejer |
-| `409` | `{ "error": "This organization already has an active subscription." }` |
+| `409` | `{ "error": "This organization already has a subscription." }` |
 | `502` | `{ "error": "Could not reach Stripe. Please try again." }` |
 | `500` | `{ "error": "An unknown error occurred while starting checkout" }` |
 

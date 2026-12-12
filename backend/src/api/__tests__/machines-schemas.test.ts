@@ -93,6 +93,12 @@ describe("saveSlotLayoutSchema — slot numbering", () => {
   it("accepts slot number 1", () => {
     expect(layout([slot({ slotNumber: 1 })]).success).toBe(true);
   });
+
+  // prices.h only prices slots 1-32 (MAX_SLOT), so a higher number could never be sold.
+  it("accepts slot number 32 and rejects 33", () => {
+    expect(layout([slot({ slotNumber: 32 })]).success).toBe(true);
+    expect(layout([slot({ slotNumber: 33 })]).success).toBe(false);
+  });
 });
 
 describe("saveSlotLayoutSchema — pins", () => {

@@ -55,7 +55,7 @@ export function RoleCard({
     })
 
     if (error) {
-      toast.error(roleWriteErrorMessage(error.status))
+      toast.error(roleWriteErrorMessage(error))
       return
     }
 
@@ -155,7 +155,7 @@ export function RoleCard({
                 body: values,
               })
 
-              if (error) return roleWriteErrorMessage(error.status)
+              if (error) return roleWriteErrorMessage(error)
 
               toast.success("Role saved.")
               setEditOpen(false)

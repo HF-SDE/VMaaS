@@ -1,11 +1,15 @@
-import { HttpError, Result, err, ok } from "@vmaas/shared/lib/error-handling"
-import { HttpOptions } from "./fetch-helpers"
+import type { Result } from "@vmaas/shared/lib/error-handling"
+import {
+  readResponse,
+  type FetchError,
+  type HttpOptions,
+} from "./fetch-helpers"
 import { config } from "../config"
 
 export async function clientFetch<TResponse, TBody = unknown>(
   path: string,
   options: HttpOptions<TBody> = {}
-): Promise<Result<HttpError, TResponse>> {
+): Promise<Result<FetchError, TResponse>> {
   const { method = "GET", query, body } = options
 
   const url = new URL(path, config.NEXT_PUBLIC_BACKEND_URL)
@@ -28,14 +32,5 @@ export async function clientFetch<TResponse, TBody = unknown>(
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
-  if (!response.ok) {
-    return err({
-      reason: response.statusText,
-      status: response.status,
-    })
-  }
-
-  const data = (await response.json()) as TResponse
-
-  return ok(data)
+  return readResponse<TResponse>(response)
 }

@@ -7,6 +7,7 @@ const {
   inviteFindUnique,
   inviteUpdate,
   inviteUpsert,
+  inviteDeleteMany,
   userRoleFindFirst,
   userRoleCreate,
   userRoleCount,
@@ -17,6 +18,7 @@ const {
   inviteFindUnique: vi.fn(),
   inviteUpdate: vi.fn(),
   inviteUpsert: vi.fn(),
+  inviteDeleteMany: vi.fn(),
   userRoleFindFirst: vi.fn(),
   userRoleCreate: vi.fn(),
   userRoleCount: vi.fn(),
@@ -27,7 +29,12 @@ const {
 
 vi.mock("@/lib/prisma", () => {
   const client = {
-    tenantInvite: { findUnique: inviteFindUnique, update: inviteUpdate, upsert: inviteUpsert },
+    tenantInvite: {
+      findUnique: inviteFindUnique,
+      update: inviteUpdate,
+      upsert: inviteUpsert,
+      deleteMany: inviteDeleteMany,
+    },
     userRole: { findFirst: userRoleFindFirst, create: userRoleCreate, count: userRoleCount },
     role: { findFirst: roleFindFirst },
     user: { findFirst: userFindFirst },
@@ -71,6 +78,7 @@ beforeEach(() => {
     inviteFindUnique,
     inviteUpdate,
     inviteUpsert,
+    inviteDeleteMany,
     userRoleFindFirst,
     userRoleCreate,
     userRoleCount,
@@ -212,6 +220,34 @@ describe("respondToInviteService", () => {
     expect(error?.reason).toBe("INVITE_EXPIRED");
     expect(userRoleCreate).not.toHaveBeenCalled();
     expect(inviteUpdate).toHaveBeenCalledWith({ where: { id: INVITE }, data: { status: "expired" } });
+  });
+
+  // `@@unique([email, tenantId, status])`: a person removed and invited again
+  // still has the row from their first acceptance (or decline, or expiry), and
+  // closing the new invitation must not collide with it.
+  it.each(["accepted", "rejected"] as const)(
+    "clears an earlier %s invitation before closing this one",
+    async (status) => {
+      inviteFindUnique.mockResolvedValue(invite());
+
+      const [error] = await respondToInviteService(INVITE, VIEWER, status);
+
+      expect(error).toBeNull();
+      expect(inviteDeleteMany).toHaveBeenCalledWith({
+        where: { email: "invited@example.com", tenantId: TENANT, status, id: { not: INVITE } },
+      });
+      expect(inviteDeleteMany.mock.invocationCallOrder[0]).toBeLessThan(inviteUpdate.mock.invocationCallOrder[0]!);
+    },
+  );
+
+  it("clears an earlier expired invitation before recording this expiry", async () => {
+    inviteFindUnique.mockResolvedValue(invite({ expiresAt: new Date(Date.now() - 1000) }));
+
+    await respondToInviteService(INVITE, VIEWER, "accepted");
+
+    expect(inviteDeleteMany).toHaveBeenCalledWith({
+      where: { email: "invited@example.com", tenantId: TENANT, status: "expired", id: { not: INVITE } },
+    });
   });
 
   it.each(["accepted", "rejected", "revoked"] as const)("refuses an invitation already %s", async (status) => {

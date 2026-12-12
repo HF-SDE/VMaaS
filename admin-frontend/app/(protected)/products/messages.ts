@@ -2,6 +2,8 @@ export function productsErrorMessage(status: number): string {
   switch (status) {
     case 401:
       return "Your session has expired. Sign in again."
+    case 402:
+      return "This organization does not have an active subscription."
     case 403:
       return "You do not have access to products."
     case 404:
@@ -10,11 +12,10 @@ export function productsErrorMessage(status: number): string {
       return "That request could not be read. Reload the page and try again."
     case 409:
       return "That product is in use and cannot be changed."
-    case 500:
-      // The backend already logged the cause; the page only needs something to show.
-      return "An unexpected error occurred. Please try again."
     default:
-      throw new Error(`Unexpected error - status: ${status}`)
+      // 500, and anything else, such as nginx's own 502/503/504: an unlisted
+      // status must not crash the page. The backend already logged the cause.
+      return "An unexpected error occurred. Please try again."
   }
 }
 
@@ -27,17 +28,19 @@ export function productWriteErrorMessage(status: number): string {
   switch (status) {
     case 401:
       return "Your session has expired. Sign in again."
+    case 402:
+      return "This organization does not have an active subscription."
     case 403:
       return "You do not have permission to change products."
     case 404:
       return "That product no longer exists."
     case 409:
-      return "That product is stocked in one or more slots and cannot be deleted. Archive it instead."
+      return "That product is in a slot or has sales, so it cannot be deleted. Archive it instead."
     case 400:
       return "Check the fields and try again."
-    case 500:
-      return "An unexpected error occurred. Please try again."
     default:
-      throw new Error(`Unexpected error - status: ${status}`)
+      // 500, and anything else, such as nginx's own 502/503/504: an unlisted
+      // status must not crash the page. The backend already logged the cause.
+      return "An unexpected error occurred. Please try again."
   }
 }

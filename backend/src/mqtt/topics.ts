@@ -4,7 +4,9 @@
  *   v1/{tenantId}/{siteId}/{machineId}/{channel}/...
  *
  * Identifiers are the database uuids, not slugs, so a parsed topic can be
- * compared directly against the machine row the caller already loaded.
+ * compared directly against the machine row the caller already loaded. The
+ * site is the one the machine was activated at, which is not always where it
+ * stands now (see acl.ts and commands.ts).
  *
  * MQTT now carries exactly two channels: `commands` (platform to machine) and
  * `command-results` (machine to platform). Configuration delivery and every

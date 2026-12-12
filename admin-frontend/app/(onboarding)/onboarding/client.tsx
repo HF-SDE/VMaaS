@@ -129,7 +129,9 @@ function PendingInvitation({
       invitedBy={invitation.invitedBy}
       expiresAt={invitation.expiresAt}
       action={
-        <ItemActions className="flex-col gap-2 sm:flex-row">
+        // Full width, so the buttons wrap onto their own row: beside the text
+        // they leave it a narrow column on this max-w-md card.
+        <ItemActions className="w-full flex-col gap-2 sm:flex-row">
           <Button size="sm" onClick={join} disabled={pending}>
             {pending && <Loader2 className="animate-spin" />}
             Join {invitation.tenantName}
@@ -152,7 +154,7 @@ function CreateOrganizationForm() {
   const [submitting, setSubmitting] = useState(false)
   const form = useForm<CreateTenantFormData>({
     resolver: zodResolver(createTenantSchema),
-    defaultValues: { name: "", description: "" },
+    defaultValues: { name: "" },
   })
 
   async function onSubmit(data: CreateTenantFormData) {
@@ -188,27 +190,6 @@ function CreateOrganizationForm() {
             {fieldState.error && (
               <FieldError>{fieldState.error.message}</FieldError>
             )}
-          </Field>
-        )}
-      />
-
-      <Controller
-        name="description"
-        control={form.control}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor="organization-description">
-              Description{" "}
-              <span className="text-muted-foreground">(optional)</span>
-            </FieldLabel>
-            <Input
-              {...field}
-              value={field.value ?? ""}
-              id="organization-description"
-              placeholder="What this organization does"
-              autoComplete="off"
-              aria-invalid={fieldState.invalid}
-            />
           </Field>
         )}
       />

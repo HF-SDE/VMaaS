@@ -12,28 +12,47 @@ import { publishToBroker } from "./client";
 import { buildTopicPrefix, type MachineIdentity } from "./topics";
 
 /**
- * Send one command. Broker failures are logged, never thrown: the command row is
- * already stored, and a machine that missed the message gets it from
- * `redeliverOpenCommands` when it next connects. Throwing here would roll back a
- * configuration that is correctly published.
+ * The site in the topic the machine listens on: the one it was activated at.
+ * The machine stores the prefix it was given then and never rebuilds it, so
+ * once moved to another site it still listens under the old one. A machine
+ * never activated has no subscription yet, so its current site will do.
+ */
+async function activatedSiteId(machine: MachineIdentity): Promise<string> {
+  const activation = (await prisma.machineActivation.findFirst({
+    where: { machineId: machine.id, usedAt: { not: null } },
+    orderBy: { usedAt: "desc" },
+    select: { siteId: true },
+  })) as { siteId: string } | null;
+
+  return activation?.siteId ?? machine.siteId;
+}
+
+/**
+ * Send one command. Broker and lookup failures are logged, never thrown: the
+ * command row is already stored, and a machine that missed the message gets it
+ * from `redeliverOpenCommands` when it next connects. Throwing here would roll
+ * back a configuration that is correctly published.
  */
 export async function publishCommand(
   machine: MachineIdentity,
   payload: Record<string, unknown>,
   commandId: string,
 ): Promise<void> {
-  // The command id rides in the payload rather than as a topic segment, so the
-  // topic is a constant the device can hold one subscription to. A per-command
-  // topic would force it to subscribe with a wildcard, and `parseTopic` refuses
-  // every wildcard — deliberately, because the ACL is built on comparing three
-  // concrete uuids against the certificate's machine. Keeping the id out of the
-  // path is what lets that rule stay exactly as strict as it is.
-  const topic = `${buildTopicPrefix(machine)}/commands`;
-
   try {
+    // The command id rides in the payload rather than as a topic segment, so the
+    // topic is a constant the device can hold one subscription to. A per-command
+    // topic would force it to subscribe with a wildcard, and `parseTopic` refuses
+    // every wildcard — deliberately, because the ACL is built on comparing
+    // concrete uuids against the certificate's machine. Keeping the id out of the
+    // path is what lets that rule stay exactly as strict as it is.
+    const topic = `${buildTopicPrefix({ ...machine, siteId: await activatedSiteId(machine) })}/commands`;
+
     await publishToBroker(topic, { commandId, ...payload });
   } catch (error) {
-    console.warn(`mqtt: could not publish ${topic}, leaving it for redelivery:`, error);
+    console.warn(
+      `mqtt: could not publish command ${commandId} to machine ${machine.id}, leaving it for redelivery:`,
+      error,
+    );
   }
 }
 

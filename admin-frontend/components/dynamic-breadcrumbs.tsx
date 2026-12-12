@@ -27,8 +27,8 @@ export function DynamicBreadcrumbs() {
     href: "/" + segments.slice(0, i + 1).join("/"),
   }))
 
-  // Root always present as "Hjem"
-  const allCrumbs = [{ label: "Hjem", href: "/" }, ...crumbs]
+  // Root always present as "Home"
+  const allCrumbs = [{ label: "Home", href: "/" }, ...crumbs]
 
   return (
     <Breadcrumb className="min-w-0 flex-1 overflow-x-auto">

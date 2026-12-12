@@ -25,7 +25,7 @@ import { GetPaginatedResult } from "@vmaas/shared/types/data-table"
 import { fetchData } from "@/lib/data/data-fetch"
 import type { MembersResponse } from "@backend-responses"
 import type { TenantRole } from "./page"
-import { membersErrorMessage } from "./messages"
+import { memberWriteErrorMessage, membersErrorMessage } from "./messages"
 import { RemoveMemberResult } from "./actions"
 
 // ---------------------------------------------------------------------------
@@ -240,7 +240,7 @@ export function UsersDataTable({
       const [error] = await onRemoveMember(userId)
 
       if (error) {
-        toast.error(error.reason)
+        toast.error(memberWriteErrorMessage(error))
         return
       }
 
