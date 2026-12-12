@@ -8,6 +8,12 @@ import { Input } from "@/components/ui/input"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { fetchData } from "@/lib/data/data-fetch"
+import { trackPriceSync } from "@/lib/price-sync"
+import type { PricePublishOutcome } from "@vmaas/shared/types/configuration"
+import type {
+  InheritedQueueFullPolicy,
+  QueueFullPolicy,
+} from "@vmaas/shared/types/queue-full-policy"
 import { SiteUsage } from "@vmaas/shared/types/site"
 import { Site } from "@prisma"
 import { siteWriteErrorMessage } from "./messages"
@@ -15,10 +21,12 @@ import { SiteStepperForm } from "./stepper-form"
 
 /**
  * What `GET`/`PATCH /api/sites/:id` answer with — the row plus its usage
- * flags. Composed here rather than in `@vmaas/shared/types/site`, because the
- * `@prisma` alias that `Site` comes from only exists in this package.
+ * flags and the organization's queue-full policy, which the site follows while
+ * its own `queueFullPolicy` is `null`. Composed here rather than in
+ * `@vmaas/shared/types/site`, because the `@prisma` alias that `Site` comes
+ * from only exists in this package.
  */
-export type SiteDetail = Site & SiteUsage
+export type SiteDetail = Site & SiteUsage & InheritedQueueFullPolicy
 
 /**
  * Mirrors `z.input<typeof createSiteSchema.shape.body>`. TanStack Form matches
@@ -42,6 +50,10 @@ export type SiteFormValues = {
    */
   latitude?: number | null
   longitude?: number | null
+  /** Picked from a select, never typed. `null` is "use the organization's
+   *  setting", and is sent as such: on an edit it is what clears the site's
+   *  own value. */
+  queueFullPolicy?: QueueFullPolicy | null
 }
 
 /** Every field blank — what the create dialog starts from. */
@@ -56,6 +68,7 @@ export const EMPTY_SITE: SiteFormValues = {
   contactEmail: "",
   latitude: null,
   longitude: null,
+  queueFullPolicy: null,
 }
 
 /**
@@ -143,8 +156,12 @@ export function TextField({
  * in later.
  */
 export function CreateSiteForm({
+  organizationPolicy,
   triggerCloseDialog,
 }: {
+  /** What "use the organization's setting" means right now, or `null` when
+   *  it could not be read. */
+  organizationPolicy: QueueFullPolicy | null
   triggerCloseDialog: () => void
 }) {
   const router = useRouter()
@@ -152,6 +169,7 @@ export function CreateSiteForm({
   return (
     <SiteStepperForm
       defaultValues={EMPTY_SITE}
+      inheritedPolicy={organizationPolicy}
       submitLabel="Create site"
       onCancel={triggerCloseDialog}
       onSubmit={async (values) => {
@@ -198,6 +216,7 @@ export function CreateSiteForm({
 export function EditSiteForm({
   id,
   defaultValues,
+  inheritedPolicy,
   onSaved,
   onCancel,
 }: {
@@ -205,6 +224,8 @@ export function EditSiteForm({
   /** Includes the site's stored coordinates, so the map opens on the existing
    *  pin rather than waiting for the user to pick a new address. */
   defaultValues: SiteFormValues
+  /** The organization's value, which the site follows while it has none. */
+  inheritedPolicy: QueueFullPolicy
   onSaved: () => void
   onCancel: () => void
 }) {
@@ -213,10 +234,16 @@ export function EditSiteForm({
   return (
     <SiteStepperForm
       defaultValues={defaultValues}
+      inheritedPolicy={inheritedPolicy}
       submitLabel="Save changes"
       onCancel={onCancel}
       onSubmit={async (values) => {
-        const [error] = await fetchData<SiteDetail>(`/api/sites/${id}`, {
+        // The policy goes every time like the other fields. Sending the value
+        // already stored is not a change, so an address edit does not
+        // republish the site's machines.
+        const [error, saved] = await fetchData<
+          SiteDetail & { publish?: PricePublishOutcome[] }
+        >(`/api/sites/${id}`, {
           method: "PATCH",
           body: values,
         })
@@ -224,6 +251,9 @@ export function EditSiteForm({
         if (error) return siteWriteErrorMessage(error.status)
 
         toast.success("Site saved.")
+        // One outcome per machine at the site that follows its policy; empty
+        // unless the policy changed.
+        trackPriceSync(saved.publish)
         onSaved()
         // This is what makes the open page re-render with the saved values.
         router.refresh()

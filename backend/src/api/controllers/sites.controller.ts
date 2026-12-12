@@ -7,6 +7,11 @@ import {
 } from "@vmaas/shared/schemas";
 import { Request, Response } from "express";
 
+import { prisma } from "@/lib/prisma";
+import { broadcast } from "@/lib/ws/server";
+
+import { watchSentPriceCommands } from "../services/configuration-sync.service";
+import { publishSlotStateForSiteService } from "../services/configuration.service";
 import {
   createSiteService,
   deleteSiteService,
@@ -139,12 +144,17 @@ export async function getSiteController(req: Request, res: Response) {
   return res.status(200).json(site).end();
 }
 
+/**
+ * A changed queue-full policy republishes the site's machines that have none
+ * of their own; the answer carries their outcomes as `publish`, as a slot or
+ * product price edit does, and `publish` is `[]` when nothing was republished.
+ */
 export async function updateSiteController(req: Request, res: Response) {
-  const { tenantId } = req;
+  const { tenantId, session } = req;
 
   const { params, body } = updateSiteSchema.parse(req);
 
-  const [error, site] = await updateSiteService(tenantId!, params.id, body);
+  const [error, result] = await updateSiteService(tenantId!, params.id, body);
 
   if (error) {
     const reason = error.reason;
@@ -158,7 +168,15 @@ export async function updateSiteController(req: Request, res: Response) {
     }
   }
 
-  return res.status(200).json(site).end();
+  // After the save has committed, so each publish reads the new value. The
+  // save has succeeded whatever the outcomes say.
+  const publish = result.republish ? await publishSlotStateForSiteService(tenantId!, params.id, session!.user.id) : [];
+  watchSentPriceCommands(prisma, broadcast, tenantId!, publish);
+
+  return res
+    .status(200)
+    .json({ ...result.site, publish })
+    .end();
 }
 
 export async function deleteSiteController(req: Request, res: Response) {

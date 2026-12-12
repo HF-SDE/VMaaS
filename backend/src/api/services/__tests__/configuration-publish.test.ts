@@ -45,7 +45,10 @@ vi.mock("@/mqtt/commands", () => ({ publishCommand }));
 import {
   publishConfigurationService,
   publishInitialConfigurationService,
+  publishSlotStateForMachinesService,
   publishSlotStateForProductService,
+  publishSlotStateForSiteService,
+  publishSlotStateForTenantService,
   publishSlotStateService,
 } from "@/api/services/configuration.service";
 
@@ -185,7 +188,7 @@ describe("publishConfigurationService — rollback", () => {
   // record of what was on the machine and when.
   it("republishes an earlier version's payload as the next version", async () => {
     machineFindFirst.mockResolvedValue(machine([wiredSlot]));
-    const oldPayload = { cash: {}, prices: [], wiring: { version: 2, slots: [{ slot: 1, pins: [9] }] } };
+    const oldPayload = { prices: [], wiring: { version: 2, slots: [{ slot: 1, pins: [9] }] } };
     configFindFirst.mockImplementation(async (args: { where: { version?: number } }) =>
       args.where.version === 2 ? { version: 2, payload: oldPayload } : { version: 3 },
     );
@@ -194,10 +197,29 @@ describe("publishConfigurationService — rollback", () => {
 
     expect(error).toBeNull();
     expect(result?.version).toBe(4);
-    // Everything but stock is the old version's; stock is always live (spec: slot stock).
-    const { stock, ...rest } = configCreate.mock.calls[0][0].data.payload;
+    // Everything but stock and settings is the old version's; those two are
+    // always live (spec: slot stock; settings are the owner's current choice).
+    const { stock, settings, ...rest } = configCreate.mock.calls[0][0].data.payload;
     expect(rest).toEqual(oldPayload);
     expect(stock).toMatchObject({ acks: [{ ledger: "k3f9x2a1", asOfSequence: 41 }] });
+    expect(settings).toEqual({ queueFullPolicy: "keep_selling" });
+  });
+
+  // Versions stored before the payload dropped `cash` still hold `cash: {}`.
+  // The machine keeps its coin calibration in a file of its own, so a
+  // rollback restores the old prices and wiring and leaves that key behind.
+  it("does not carry an old version's cash block into the new version", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot]));
+    const oldPayload = { cash: {}, prices: [{ slot: 1, priceMinor: 1500 }], wiring: { version: 2, slots: [] } };
+    configFindFirst.mockImplementation(async (args: { where: { version?: number } }) =>
+      args.where.version === 2 ? { version: 2, payload: oldPayload } : { version: 3 },
+    );
+
+    await publishConfigurationService(MACHINE, USER, 2);
+
+    const payload = configCreate.mock.calls[0][0].data.payload;
+    expect(Object.keys(payload).sort()).toEqual(["prices", "settings", "stock", "wiring"]);
+    expect(payload.prices).toEqual(oldPayload.prices);
   });
 
   it("answers VERSION_NOT_FOUND for a version the machine never had", async () => {
@@ -217,7 +239,9 @@ describe("publishConfigurationService — rollback", () => {
   it("does not re-run the unwired check when rolling back", async () => {
     machineFindFirst.mockResolvedValue(machine([{ ...wiredSlot, slotNumber: 2, pins: [] }]));
     configFindFirst.mockImplementation(async (args: { where: { version?: number } }) =>
-      args.where.version === 2 ? { version: 2, payload: { cash: {}, prices: [], wiring: { version: 2, slots: [] } } } : { version: 3 },
+      args.where.version === 2
+        ? { version: 2, payload: { prices: [], wiring: { version: 2, slots: [] } } }
+        : { version: 3 },
     );
 
     const [error] = await publishConfigurationService(MACHINE, USER, 2);
@@ -230,7 +254,7 @@ describe("publishConfigurationService — rollback", () => {
   // tenantId/siteId gate as a plain publish, not around it.
   it("rolls back a tenant-less machine's configuration, but announces nothing", async () => {
     machineFindFirst.mockResolvedValue(machine([wiredSlot], { tenantId: null, siteId: null }));
-    const oldPayload = { cash: {}, prices: [], wiring: { version: 2, slots: [{ slot: 1, pins: [9] }] } };
+    const oldPayload = { prices: [], wiring: { version: 2, slots: [{ slot: 1, pins: [9] }] } };
     configFindFirst.mockImplementation(async (args: { where: { version?: number } }) =>
       args.where.version === 2 ? { version: 2, payload: oldPayload } : { version: 3 },
     );
@@ -296,9 +320,11 @@ describe("publishSlotStateService", () => {
   const published = {
     version: 3,
     payload: {
-      cash: {},
       prices: [{ slot: 1, priceMinor: 1500 }],
       wiring: publishedWiring,
+      // What the default mocks resolve to (no policy anywhere), so only a
+      // price edit counts as a change here.
+      settings: { queueFullPolicy: "keep_selling" },
       // What the default mocks read back, so only a price edit counts as a change here.
       stock: {
         acks: [{ ledger: "k3f9x2a1", asOfSequence: 41 }],
@@ -452,7 +478,9 @@ describe("stock in published configurations", () => {
 
   it("refreshes stock when rolling back to an older version", async () => {
     machineFindFirst.mockResolvedValue(machine([wiredSlot]));
-    configFindFirst.mockResolvedValueOnce({ payload: { cash: {}, prices: [], wiring: {}, stock: { acks: [{ ledger: "old", asOfSequence: 1 }], slots: [] } } });
+    configFindFirst.mockResolvedValueOnce({
+      payload: { prices: [], wiring: {}, stock: { acks: [{ ledger: "old", asOfSequence: 1 }], slots: [] } },
+    });
     configFindFirst.mockResolvedValueOnce({ version: 3 });
     await publishConfigurationService(MACHINE, USER, 2);
     expect(configCreate.mock.calls[0][0].data.payload.stock).toEqual(expectedStock);
@@ -462,7 +490,12 @@ describe("stock in published configurations", () => {
     machineFindFirst.mockResolvedValue(machine([{ ...wiredSlot, price: 15 }], { name: "Lobby", status: "online" }));
     configFindFirst.mockResolvedValue({
       version: 3,
-      payload: { cash: {}, prices: [{ slot: 1, priceMinor: 1500 }], wiring: {}, stock: expectedStock },
+      payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: {},
+        settings: { queueFullPolicy: "keep_selling" },
+        stock: expectedStock,
+      },
     });
     const [, result] = await publishSlotStateService(MACHINE, USER);
     expect(result?.status).toBe("unchanged");
@@ -473,12 +506,311 @@ describe("stock in published configurations", () => {
     machineFindFirst.mockResolvedValue(machine([{ ...wiredSlot, price: 15 }], { name: "Lobby", status: "online" }));
     configFindFirst.mockResolvedValue({
       version: 3,
-      payload: { cash: {}, prices: [{ slot: 1, priceMinor: 1500 }], wiring: { kept: true }, stock: { ...expectedStock, acks: [{ ledger: "k3f9x2a1", asOfSequence: 40 }] } },
+      payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: { kept: true },
+        settings: { queueFullPolicy: "keep_selling" },
+        stock: { ...expectedStock, acks: [{ ledger: "k3f9x2a1", asOfSequence: 40 }] },
+      },
     });
     const [, result] = await publishSlotStateService(MACHINE, USER);
     expect(result?.status).toBe("sent");
     const payload = configCreate.mock.calls[0][0].data.payload;
     expect(payload.stock).toEqual(expectedStock);
     expect(payload.wiring).toEqual({ kept: true });
+  });
+});
+
+describe("publishSlotStateForMachinesService", () => {
+  it("publishes each machine in turn and leaves a failed one out of the outcomes", async () => {
+    machineFindFirst.mockImplementation(async (args: { where: { id: string } }) =>
+      args.where.id === "m-gone"
+        ? null
+        : machine([{ ...wiredSlot, price: 20 }], { id: args.where.id, name: "Lobby", status: "online" }),
+    );
+    configFindFirst.mockResolvedValue({ version: 3, payload: { prices: [{ slot: 1, priceMinor: 1500 }] } });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    const outcomes = await publishSlotStateForMachinesService(["m-a", "m-gone", "m-b"], USER);
+
+    expect(machineFindFirst.mock.calls.map((c) => (c[0] as { where: { id: string } }).where.id)).toEqual([
+      "m-a",
+      "m-gone",
+      "m-b",
+    ]);
+    expect(outcomes.map((o) => o.status)).toEqual(["sent", "sent"]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("m-gone"));
+  });
+
+  it("answers no outcomes for no machines, without touching the database", async () => {
+    expect(await publishSlotStateForMachinesService([], USER)).toEqual([]);
+    expect(machineFindFirst).not.toHaveBeenCalled();
+  });
+});
+
+// What the machine does when its queue of unsent sales is full. Published in
+// the `settings` block, the machine's general settings as the backend owns
+// them. The payload has no `cash` block: the machine keeps its coin
+// calibration in a file of its own.
+describe("the queue-full policy in published configurations", () => {
+  const stock = {
+    acks: [{ ledger: "k3f9x2a1", asOfSequence: 41 }],
+    slots: [{ slot: 1, quantity: 5, countedAt: "2026-09-29T09:14:00.000Z" }],
+  };
+  const policies = (machinePolicy: string | null, sitePolicy: string | null, tenantPolicy: string) => ({
+    queueFullPolicy: machinePolicy,
+    site: { queueFullPolicy: sitePolicy },
+    tenant: { queueFullPolicy: tenantPolicy },
+  });
+
+  // A select that forgot one of the three would read as "inherit" and quietly
+  // publish the wrong policy, so every path asserts it asks for all three.
+  it("selects the machine's, the site's and the tenant's policy on every publish path", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot], { name: "Lobby", status: "online" }));
+    await publishConfigurationService(MACHINE, USER);
+    configFindFirst.mockResolvedValue({ version: 3, payload: {} });
+    await publishSlotStateService(MACHINE, USER);
+
+    for (const call of machineFindFirst.mock.calls) {
+      const select = (call[0] as { select: Record<string, unknown> }).select;
+      expect(select.queueFullPolicy).toBe(true);
+      expect(select.site).toEqual({ select: { queueFullPolicy: true } });
+      expect(select.tenant).toEqual({ select: { queueFullPolicy: true } });
+    }
+  });
+
+  it("publishes the nearest level's policy in a full publish, and sends no cash block", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot], policies(null, "stop_selling", "keep_selling")));
+
+    await publishConfigurationService(MACHINE, USER);
+
+    const payload = configCreate.mock.calls[0][0].data.payload;
+    expect(payload.settings).toEqual({ queueFullPolicy: "stop_selling" });
+    expect(Object.keys(payload).sort()).toEqual(["prices", "settings", "stock", "wiring"]);
+  });
+
+  it("lets the machine's own policy win over its site's and its tenant's", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot], policies("keep_selling", "stop_selling", "stop_selling")));
+
+    await publishConfigurationService(MACHINE, USER);
+
+    expect(configCreate.mock.calls[0][0].data.payload.settings).toEqual({ queueFullPolicy: "keep_selling" });
+  });
+
+  it("publishes the tenant's policy for a machine and site with none", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot], policies(null, null, "stop_selling")));
+    configFindFirst.mockResolvedValue(null);
+
+    // Activation's first version carries the policy too, with no publish press.
+    await publishInitialConfigurationService(MACHINE);
+
+    expect(configCreate.mock.calls[0][0].data.payload.settings).toEqual({ queueFullPolicy: "stop_selling" });
+  });
+
+  it("keeps selling for a machine with no tenant and no site", async () => {
+    machineFindFirst.mockResolvedValue(
+      machine([wiredSlot], { tenantId: null, siteId: null, queueFullPolicy: null, site: null, tenant: null }),
+    );
+
+    await publishConfigurationService(MACHINE, USER);
+
+    expect(configCreate.mock.calls[0][0].data.payload.settings).toEqual({ queueFullPolicy: "keep_selling" });
+  });
+
+  // A rollback restores a reviewed wiring and its prices; the policy is the
+  // owner's choice now, not what it was when that version was published.
+  it("publishes the current policy when rolling back, and leaves the old version's cash behind", async () => {
+    machineFindFirst.mockResolvedValue(machine([wiredSlot], policies(null, null, "stop_selling")));
+    const oldPayload = {
+      cash: {},
+      prices: [],
+      wiring: { version: 2, slots: [{ slot: 1, pins: [9] }] },
+      settings: { queueFullPolicy: "keep_selling" },
+    };
+    configFindFirst.mockImplementation(async (args: { where: { version?: number } }) =>
+      args.where.version === 2 ? { version: 2, payload: oldPayload } : { version: 3 },
+    );
+
+    await publishConfigurationService(MACHINE, USER, 2);
+
+    const payload = configCreate.mock.calls[0][0].data.payload;
+    expect(payload.settings).toEqual({ queueFullPolicy: "stop_selling" });
+    expect(payload).not.toHaveProperty("cash");
+    expect(payload.wiring).toEqual(oldPayload.wiring);
+  });
+
+  it("publishSlotStateService publishes a policy-only change on top of the published wiring", async () => {
+    machineFindFirst.mockResolvedValue(
+      machine([{ ...wiredSlot, price: 15 }], {
+        name: "Lobby",
+        status: "online",
+        ...policies("stop_selling", null, "keep_selling"),
+      }),
+    );
+    configFindFirst.mockResolvedValue({
+      version: 3,
+      payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: { kept: true },
+        settings: { queueFullPolicy: "keep_selling" },
+        stock,
+      },
+    });
+
+    const [error, result] = await publishSlotStateService(MACHINE, USER);
+
+    expect(error).toBeNull();
+    expect(result?.status).toBe("sent");
+    const data = configCreate.mock.calls[0][0].data;
+    expect(data.version).toBe(4);
+    expect(data.payload).toEqual({
+      prices: [{ slot: 1, priceMinor: 1500 }],
+      wiring: { kept: true },
+      settings: { queueFullPolicy: "stop_selling" },
+      stock,
+    });
+    expect(publishCommand.mock.calls[0][1]).toEqual({ type: "apply_configuration", version: 4 });
+  });
+
+  // Such a version is also from before the payload dropped `cash`: the new
+  // version keeps its wiring and leaves the `cash: {}` behind.
+  it("publishSlotStateService treats a version from before the setting existed as changed", async () => {
+    machineFindFirst.mockResolvedValue(machine([{ ...wiredSlot, price: 15 }], { name: "Lobby", status: "offline" }));
+    configFindFirst.mockResolvedValue({
+      version: 3,
+      payload: { cash: {}, prices: [{ slot: 1, priceMinor: 1500 }], wiring: { kept: true }, stock },
+    });
+
+    const [, result] = await publishSlotStateService(MACHINE, USER);
+
+    expect(result?.status).toBe("offline");
+    expect(configCreate.mock.calls[0][0].data.payload).toEqual({
+      prices: [{ slot: 1, priceMinor: 1500 }],
+      wiring: { kept: true },
+      settings: { queueFullPolicy: "keep_selling" },
+      stock,
+    });
+  });
+
+  // An old `cash: {}` is not a block the backend sends any more, so it is no
+  // reason on its own to publish a new version.
+  it("publishSlotStateService does not count an old cash block as a change", async () => {
+    machineFindFirst.mockResolvedValue(machine([{ ...wiredSlot, price: 15 }], { name: "Lobby", status: "online" }));
+    configFindFirst.mockResolvedValue({
+      version: 3,
+      payload: {
+        cash: {},
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: { kept: true },
+        settings: { queueFullPolicy: "keep_selling" },
+        stock,
+      },
+    });
+
+    const [, result] = await publishSlotStateService(MACHINE, USER);
+
+    expect(result?.status).toBe("unchanged");
+    expect(configCreate).not.toHaveBeenCalled();
+  });
+
+  it("publishSlotStateService writes nothing when the policy is the one already published", async () => {
+    machineFindFirst.mockResolvedValue(
+      machine([{ ...wiredSlot, price: 15 }], {
+        name: "Lobby",
+        status: "online",
+        ...policies(null, "stop_selling", "keep_selling"),
+      }),
+    );
+    configFindFirst.mockResolvedValue({
+      version: 3,
+      payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: { kept: true },
+        settings: { queueFullPolicy: "stop_selling" },
+        stock,
+      },
+    });
+
+    const [, result] = await publishSlotStateService(MACHINE, USER);
+
+    expect(result?.status).toBe("unchanged");
+    expect(configCreate).not.toHaveBeenCalled();
+  });
+});
+
+// Which machines a policy change at a level reaches: only those that follow
+// that level. A machine (or its site) with a policy of its own keeps it.
+describe("publishSlotStateForSiteService and publishSlotStateForTenantService", () => {
+  beforeEach(() => {
+    // Each per-machine publish answers MACHINE_NOT_FOUND; only the fan-out is under test.
+    machineFindFirst.mockResolvedValue(null);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  it("republishes the site's machines that have no policy of their own", async () => {
+    machineFindMany.mockResolvedValue([{ id: "m-a" }, { id: "m-b" }]);
+
+    await publishSlotStateForSiteService("t-1", "s-1", USER);
+
+    expect(machineFindMany.mock.calls[0][0]).toEqual({
+      where: { tenantId: "t-1", siteId: "s-1", queueFullPolicy: null },
+      select: { id: true },
+    });
+    expect(machineFindFirst.mock.calls.map((c) => (c[0] as { where: { id: string } }).where.id)).toEqual([
+      "m-a",
+      "m-b",
+    ]);
+  });
+
+  it("republishes the tenant's machines that have no policy of their own and stand at a site with none", async () => {
+    machineFindMany.mockResolvedValue([{ id: "m-a" }]);
+
+    await publishSlotStateForTenantService("t-1", USER);
+
+    expect(machineFindMany.mock.calls[0][0]).toEqual({
+      where: {
+        tenantId: "t-1",
+        queueFullPolicy: null,
+        OR: [{ siteId: null }, { site: { is: { queueFullPolicy: null } } }],
+      },
+      select: { id: true },
+    });
+    expect(machineFindFirst.mock.calls.map((c) => (c[0] as { where: { id: string } }).where.id)).toEqual(["m-a"]);
+  });
+
+  it("answers the outcome of each machine it published", async () => {
+    machineFindMany.mockResolvedValue([{ id: MACHINE }]);
+    machineFindFirst.mockResolvedValue(
+      machine([{ ...wiredSlot, price: 15 }], {
+        name: "Lobby",
+        status: "online",
+        queueFullPolicy: null,
+        site: { queueFullPolicy: null },
+        tenant: { queueFullPolicy: "stop_selling" },
+      }),
+    );
+    configFindFirst.mockResolvedValue({
+      version: 3,
+      payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: {},
+        settings: { queueFullPolicy: "keep_selling" },
+      },
+    });
+
+    const outcomes = await publishSlotStateForTenantService("t-1", USER);
+
+    expect(outcomes).toEqual([
+      { machineId: MACHINE, machineName: "Lobby", status: "sent", commandId: expect.stringMatching(/^cfg-/) },
+    ]);
+    expect(configCreate.mock.calls[0][0].data.payload.settings).toEqual({ queueFullPolicy: "stop_selling" });
+  });
+
+  // The setting is already saved; the machines follow with their next publish.
+  it("answers no outcomes, rather than throwing, when the lookup fails", async () => {
+    machineFindMany.mockRejectedValue(new Error("connection lost"));
+
+    expect(await publishSlotStateForSiteService("t-1", "s-1", USER)).toEqual([]);
+    expect(await publishSlotStateForTenantService("t-1", USER)).toEqual([]);
   });
 });

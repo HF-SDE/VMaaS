@@ -151,17 +151,18 @@ forkert værdi falder tilbage til default.
 
 | Model | Felter |
 | --- | --- |
-| `Tenant` | `id`, `name`, `createdAt` |
+| `Tenant` | `id`, `name`, `createdAt`, `queueFullPolicy` (`QueueFullPolicy`, default `keep_selling`) |
 | `User` | `id`, `email`, `name`, `emailVerified`, `image`, `isSuperAdmin`, `createdAt`, `updatedAt` |
-| `Machine` | `id`, `serialNumber`, `tenantId`, `name`, `description`, `status` (`never_seen` \| `online` \| `offline` \| `error`), `lastConnectionEventAt`, `registrationStatus` (`unregistered` \| `claimed` \| `permanent_locked`), `createdAt`, `claimedAt`, `activatedAt`, `disabledAt`, `disabledReason`, `stepsPerVend` (heltal, default 6400), `siteId` |
+| `Machine` | `id`, `serialNumber`, `tenantId`, `name`, `description`, `status` (`never_seen` \| `online` \| `offline` \| `error`), `lastConnectionEventAt`, `registrationStatus` (`unregistered` \| `claimed` \| `permanent_locked`), `createdAt`, `claimedAt`, `activatedAt`, `disabledAt`, `disabledReason`, `stepsPerVend` (heltal, default 6400), `queueFullPolicy` (`QueueFullPolicy` \| `null`), `siteId` |
 | `Product` | `id`, `tenantId`, `name`, `price` (Decimal-streng), `createdAt`, `archivedAt` |
-| `Site` | `id`, `tenantId`, `name`, `addressLine1`, `postalCode`, `city`, `countryCode`, `latitude`, `longitude` (Decimal-strenge), `contactName`, `contactPhone`, `contactEmail`, `createdAt`, `updatedAt` |
+| `Site` | `id`, `tenantId`, `name`, `addressLine1`, `postalCode`, `city`, `countryCode`, `latitude`, `longitude` (Decimal-strenge), `contactName`, `contactPhone`, `contactEmail`, `queueFullPolicy` (`QueueFullPolicy` \| `null`), `createdAt`, `updatedAt` |
 | `Slot` | `id`, `machineId`, `productId`, `slotNumber`, `beginX`, `endX`, `beginY`, `endY`, `quantity`, `capacity`, `price` (Decimal-streng eller `null`) |
 | `Sale` | `id`, `tenantId`, `machineId`, `productId`, `status` (`pending` \| `completed` \| `failed` \| `refunded`), `price`, `createdAt`, `completedAt` |
 | `SimpleSite` | `id`, `name`, `city` |
 
 **PricePublishOutcome** – én maskines resultat i `publish`-feltet, som
-`PATCH /api/products/:id`, `PATCH /api/slots/:id` og `POST /api/slots/:id/confirm-count`
+`PATCH /api/products/:id`, `PATCH /api/slots/:id`, `POST /api/slots/:id/confirm-count`,
+`PATCH /api/tenants/settings`, `PATCH /api/sites/:id` og `PATCH /api/machines/:id`
 svarer med:
 
 ```ts
@@ -172,6 +173,29 @@ PricePublishOutcome = {
   commandId: string | null;
 }
 ```
+
+`sent`: en ny version er publiceret, og maskinen er online (resultatet kommer
+over WebSocket som `configuration.result`). `offline`: publiceret, maskinen henter
+den, når den kobler på igen. `unchanged`: maskinen kører allerede disse værdier.
+`not_published`: maskinen har aldrig fået en konfiguration (den første kommer ved
+aktiveringen). En maskine, hvis publicering fejlede, logges og er ikke med i listen.
+
+**QueueFullPolicy** – hvad en maskine gør, når dens kø af usendte salg (ca. 240
+salg på flash) er fuld, hvilket kun sker efter lang tid offline:
+
+- `keep_selling` (default): sælg videre; maskinen sletter det ældste usendte salg
+  for at få plads.
+- `stop_selling`: afvis nye salg, indtil køen er sendt. En kunde, der allerede har
+  indsat penge, får stadig varen.
+
+Værdien findes på tre niveauer, og det nærmeste med en værdi vinder: maskine, så
+site, så tenant. Tenanten har altid en værdi; på site og maskine betyder `null`
+"arv". Detalje-svarene for site og maskine har derfor også
+`inheritedQueueFullPolicy` – den værdi rækken ville følge uden sin egen: tenantens
+for et site, sitets (ellers tenantens) for en maskine. Maskinen får den effektive
+værdi i konfigurationens `settings`-blok (se
+[`GET /api/device/configuration`](#get-apideviceconfiguration)), og en ændring
+publiceres med det samme til de maskiner, den rammer.
 
 ---
 
@@ -276,6 +300,40 @@ oprettes, og tenanten får et abonnement med status `pending`. **Auth.**
 | `201` | `Tenant` |
 | `400` | `{ "error": "name is required" }` |
 | `500` | `{ "error": "Owner role is not seeded" }` |
+
+### `GET /api/tenants/settings`
+
+Organisationens indstillinger. **Auth · Tenant · Subscription · `tenant:view`.**
+`tenant:view` har alle standardroller (`owner`, `admin`, `operator`, `viewer`).
+
+| Status | Body |
+| --- | --- |
+| `200` | `{ "queueFullPolicy": QueueFullPolicy }` |
+| `404` | `{ "error": "Organization not found" }` |
+| `500` | `{ "error": "An unknown error occurred while loading the settings" }` |
+
+### `PATCH /api/tenants/settings`
+
+Gemmer organisationens indstillinger. **Auth · Tenant · Subscription · `tenant:manage`.**
+Af standardrollerne har kun `owner` `tenant:manage`.
+
+**Body**
+
+| Felt | Type | Regel |
+| --- | --- | --- |
+| `queueFullPolicy` | `QueueFullPolicy` | Påkrævet; aldrig `null` – tenanten er det niveau, alt andet arver fra |
+
+| Status | Body |
+| --- | --- |
+| `200` | `{ "queueFullPolicy": QueueFullPolicy, "publish": PricePublishOutcome[] }` |
+| `400` | Valideringsfejl |
+| `404` | `{ "error": "Organization not found" }` |
+| `500` | `{ "error": "An unknown error occurred while updating the settings" }` |
+
+Ændres `queueFullPolicy`, publiceres alle maskiner, der følger tenantens værdi
+(ingen egen værdi og ingen på deres site), og `publish` har ét resultat pr. maskine.
+Maskiner og sites med egen værdi røres ikke. `publish` er tom, hvis værdien ikke
+ændrede sig.
 
 ### `GET /api/tenants/members`
 
@@ -451,6 +509,7 @@ MachineListItem = Machine & { site: SimpleSite }
 
 MachineDetail = MachineListItem & {
   canDelete: boolean;  // ingen slots og ingen salg
+  inheritedQueueFullPolicy: QueueFullPolicy;  // sitets værdi, ellers tenantens
   kpi: {
     days: number;        // vinduet efter clamping
     since: string;
@@ -550,8 +609,10 @@ konfigurationsversion og sender maskinen en `apply_configuration`-kommando, hvis
 har både tenant og site (ellers er `commandId` `null`). **Auth · SuperAdmin.**
 
 **Params:** `id` (uuid). **Body** (valgfri): `{ "fromVersion"?: number }` (heltal ≥ 1).
-Med `fromVersion` er det en rollback: den versions gemte payload skrives som næste
-version, med det nuværende lager. Tjekkene bag `422` laves kun uden `fromVersion`.
+Med `fromVersion` er det en rollback: den versions gemte `prices` og `wiring` skrives
+som næste version, med det nuværende lager og de nuværende `settings`. Andre nøgler i
+den gamle version (fx et gammelt `cash: {}`) tages ikke med. Tjekkene bag `422`
+laves kun uden `fromVersion`.
 
 | Status | Body |
 | --- | --- |
@@ -655,13 +716,19 @@ default 30, clampes til 1–365).
 | --- | --- | --- |
 | `name` | string | Valgfri, trimmes, min 1 |
 | `siteId` | string | Valgfri, uuid (kan ikke være `null`) |
+| `queueFullPolicy` | `QueueFullPolicy` \| `null` | Valgfri. `null` rydder maskinens egen værdi, så den arver igen. Alene i bodyen er nok |
 
 | Status | Body |
 | --- | --- |
-| `200` | `MachineDetail` |
+| `200` | `MachineDetail & { publish: PricePublishOutcome[] }` |
 | `400` | Valideringsfejl, eller `{ "error": "The selected site does not exist" }` |
 | `404` | `{ "error": "Machine not found" }` |
 | `500` | `{ "error": "An unknown error occurred while updating the machine" }` |
+
+`publish` er tom, medmindre requesten ændrede maskinens `queueFullPolicy` eller
+flyttede den til et andet site (hvis værdi kan være en anden); så publiceres
+maskinen, og `publish` har dens resultat. At sende de værdier, der allerede er
+gemt, er ikke en ændring.
 
 #### `DELETE /api/machines/:id`
 
@@ -808,8 +875,11 @@ Sætter/rydder `archivedAt`. **`product:write`.** **Params:** `id` (uuid). Ingen
 
 Alle routes kræver **Auth · Tenant · Subscription** plus den nævnte permission.
 
-`SiteDetail = Site & { machineCount: number; canDelete: boolean }` (kan kun slettes
-uden maskiner).
+`SiteListItem = Site & { inheritedQueueFullPolicy: QueueFullPolicy }` – tenantens
+værdi, som sitet følger, hvis dets egen `queueFullPolicy` er `null`.
+
+`SiteDetail = SiteListItem & { machineCount: number; canDelete: boolean }` (kan kun
+slettes uden maskiner).
 
 ### `GET /api/sites`
 
@@ -817,7 +887,7 @@ uden maskiner).
 
 | Status | Body |
 | --- | --- |
-| `200` | `Site[]`, sorteret efter navn |
+| `200` | `SiteListItem[]`, sorteret efter navn |
 | `500` | `{ "error": "An unknown error occurred while loading the sites" }` |
 
 ### `GET /api/sites/paginated`
@@ -827,7 +897,7 @@ uden maskiner).
 
 | Status | Body |
 | --- | --- |
-| `200` | `Paginated<Site>` |
+| `200` | `Paginated<SiteListItem>` |
 | `400` | Valideringsfejl |
 | `500` | `{ "error": "An unknown error occurred while loading the sites" }` |
 
@@ -861,12 +931,13 @@ Til site-pickeren. **`site:read`.**
 | `contactEmail` | string | Valgfri; gyldig email |
 | `latitude` | number \| `null` | Valgfri; −90 til 90 |
 | `longitude` | number \| `null` | Valgfri; −180 til 180 |
+| `queueFullPolicy` | `QueueFullPolicy` \| `null` | Valgfri; udeladt eller `null` = arv tenantens |
 
 `latitude` og `longitude` skal sendes sammen eller slet ikke.
 
 | Status | Body |
 | --- | --- |
-| `201` | `Site` |
+| `201` | `SiteListItem` |
 | `400` | Valideringsfejl |
 | `500` | `{ "error": "An unknown error occurred while creating the site" }` |
 
@@ -887,13 +958,18 @@ Til site-pickeren. **`site:read`.**
 
 **Body:** samme felter som `POST`, alle valgfri, mindst ét påkrævet. Forskellen:
 her betyder et udeladt felt "rør ikke", mens `""` eller `null` **rydder** feltet.
+`{ "queueFullPolicy": null }` alene er en gyldig body (sitet arver igen).
 
 | Status | Body |
 | --- | --- |
-| `200` | `SiteDetail` |
+| `200` | `SiteDetail & { publish: PricePublishOutcome[] }` |
 | `400` | Valideringsfejl |
 | `404` | `{ "error": "Site not found" }` |
 | `500` | `{ "error": "An unknown error occurred while updating the site" }` |
+
+Ændres sitets `queueFullPolicy`, publiceres sitets maskiner uden egen værdi, og
+`publish` har ét resultat pr. maskine. Ellers er `publish` tom – også når bodyen
+sender den værdi, der allerede er gemt.
 
 ### `DELETE /api/sites/:id`
 
@@ -1289,9 +1365,35 @@ Nyeste publicerede konfiguration for maskinen.
 
 | Status | Body |
 | --- | --- |
-| `200` | `{ "version": number, "payload": object }` |
+| `200` | `{ "version": number, "payload": ConfigurationPayload }` |
 | `404` | `{ "error": "No configuration published" }` |
 | `500` | `{ "error": "An unknown error occurred while reading the configuration" }` |
+
+```ts
+ConfigurationPayload = {
+  prices: { slot: number; priceMinor: number }[];
+  wiring: { version: 2; motor: { stepsPerVend: number }; slots: { slot: number; pins: number[] }[] };
+  stock: {
+    acks: { ledger: string; asOfSequence: number }[];
+    slots: { slot: number; quantity: number; countedAt: string | null }[];
+  };
+  settings: { queueFullPolicy: QueueFullPolicy };      // maskinens generelle indstillinger
+}
+```
+
+Alt i payloaden ejes af backenden. Maskinen fletter en hentet payload ind i sin
+gemte blok for blok: en ikke-tom blok på øverste niveau erstatter den gemte helt.
+
+- `settings` er maskinens generelle indstillinger, som backenden ejer. Hvert felt
+  er den effektive værdi for maskinen (maskine, ellers site, ellers tenant), og
+  alle felter er altid med. Blokken erstattes helt ved hver publicering, også ved
+  en rollback. Indtil videre kun `queueFullPolicy`. Versioner publiceret før
+  blokken fandtes, har den ikke.
+- Payloaden har **ingen `cash`-blok**. Maskinens møntkalibrering (`valueByPulses`,
+  `activeLow`, `currency` osv.) ligger på maskinen i dens egen fil (`cash.json`)
+  og er ikke en del af payloaden. Versioner gemt før blokken blev fjernet, kan
+  stadig indeholde `cash: {}`; maskinen ignorerer den, og en ny version (også en
+  rollback til sådan en version) tager den ikke med.
 
 #### `POST /api/device/command-results`
 

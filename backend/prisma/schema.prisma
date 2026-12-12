@@ -329,10 +329,29 @@ enum inventory_movement_type {
   @@schema("public")
 }
 
+/// What a machine does when its queue of unsent sales (on flash, about 240
+/// sales) is full, which happens only after a long time offline. Set on the
+/// tenant, and optionally overridden per site and per machine; the nearest
+/// level with a value wins (`resolveQueueFullPolicy` in shared/lib). Published
+/// to the machine as `settings.queueFullPolicy`, so the names are also the
+/// values the firmware reads.
+enum queue_full_policy {
+  /// Keep selling: the machine deletes the oldest unsent sale to make room.
+  keep_selling
+  /// Refuse new sales until queued sales are sent. A customer who has already
+  /// inserted money still gets the item.
+  stop_selling
+
+  @@schema("public")
+}
+
 model Tenant {
   id        String   @id @default(uuid()) @db.Uuid
   name      String
   createdAt DateTime @default(now())
+
+  /// Never null: the level every site and machine inherits from.
+  queueFullPolicy queue_full_policy @default(keep_selling)
 
   userRoles      UserRole[]
   products       Product[]
@@ -370,6 +389,9 @@ model Site {
   contactName  String?
   contactPhone String?
   contactEmail String?
+
+  /// Null inherits the tenant's value.
+  queueFullPolicy queue_full_policy?
 
   machines Machine[]
 
@@ -420,6 +442,8 @@ model Machine {
   disabledAt            DateTime?
   disabledReason        String?
   stepsPerVend          Int                         @default(6400)
+  /// Null inherits the site's value, or the tenant's when the site has none.
+  queueFullPolicy       queue_full_policy?
   siteId                String?                     @db.Uuid
   site                  Site?                       @relation(fields: [siteId], references: [id], onDelete: Restrict)
   slots                 Slot[]

@@ -14,7 +14,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-import { EditMachineForm } from "../form"
+import type { QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy"
+
+import { EditMachineForm, type MachinePolicyInheritance } from "../form"
 import { machineWriteErrorMessage } from "../messages"
 import { DeleteMachineDialog } from "./delete-machine-dialog"
 import { fetchData } from "@/lib/data/data-fetch"
@@ -25,6 +27,10 @@ type MachineActionsProps = {
   /** The site the machine stands at. Required, so the edit form always opens
    *  with a site already picked. */
   site: { id: string; name: string }
+  /** The machine's own queue-full policy; `null` follows its site. */
+  queueFullPolicy: QueueFullPolicy | null
+  /** What `null` follows, for the policy select's inherit option. */
+  inheritance: MachinePolicyInheritance
   /** False once slots or sales reference the machine; it cannot be deleted then. */
   canDelete: boolean
 }
@@ -44,6 +50,8 @@ export function MachineActions({
   id,
   name,
   site,
+  queueFullPolicy,
+  inheritance,
   canDelete,
 }: MachineActionsProps) {
   const router = useRouter()
@@ -86,16 +94,17 @@ export function MachineActions({
           <DialogHeader>
             <DialogTitle>Edit machine</DialogTitle>
             <DialogDescription>
-              Change the name or move the machine to another site, and save to
-              update it.
+              Change the name, move the machine to another site or choose what
+              it does when its sales queue is full, and save to update it.
             </DialogDescription>
           </DialogHeader>
           {/* The picker needs the site's name to show and the form needs its id
               to send, hence the two props. */}
           <EditMachineForm
             id={id}
-            defaultValues={{ name, siteId: site.id }}
+            defaultValues={{ name, siteId: site.id, queueFullPolicy }}
             defaultSiteName={site.name}
+            inheritance={inheritance}
             onSaved={() => setEditOpen(false)}
             onCancel={() => setEditOpen(false)}
           />

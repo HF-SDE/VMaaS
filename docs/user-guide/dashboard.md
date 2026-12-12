@@ -111,7 +111,9 @@ of every figure on the dashboard.
 
 A sale is dated by when the platform recorded it. A machine that is offline
 keeps its sales and sends them when it is back online, so those sales count on
-the day they reach the platform.
+the day they reach the platform. A sale the machine deleted from a full sales
+queue never counts; see
+[At the machine](at-the-machine.md#when-the-sales-queue-is-full).
 
 ---
 
@@ -302,9 +304,9 @@ your active organization. It is used for two things:
 
 - New alerts appear at once on the **Machine alerts** page. See
   [Machine alerts](machine-alerts.md#live-updates).
-- After you change a price or stock, a message tells you whether the update
-  reached each machine. This message can appear on any page, the dashboard
-  included. See [Products](products.md#what-happens-on-the-machines-when-you-change-a-price).
+- After you change a price, stock or a machine setting, a message tells you
+  whether the update reached each machine. This message can appear on any
+  page, the dashboard included. See [Products](products.md#what-happens-on-the-machines-when-you-change-a-price).
 
 If the connection drops, the app reconnects by itself. It tries again after 1,
 2, 5 and 10 seconds, and then every 30 seconds until it succeeds. When you

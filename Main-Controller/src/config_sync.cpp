@@ -231,9 +231,7 @@ namespace
         }
 
         prices::Table probe;
-        vmaas::CoinConfig probe_coin;
-        vmaas::PurchaseConfig probe_purchase;
-        if (!prices::parse(text, probe_coin, probe_purchase, probe))
+        if (!prices::parse(text, probe))
         {
             std::snprintf(detail, detail_len, "v%d did not parse", version);
             ESP_LOGE(TAG, "%s", detail);
@@ -251,17 +249,16 @@ namespace
         }
         cJSON_free(text);
 
+        // prices.json only: the currency set_prices() keeps is cash.json's.
         prices::Table fresh;
-        vmaas::CoinConfig coin;
-        vmaas::PurchaseConfig purchase;
-        if (!prices::load(coin, purchase, fresh))
+        if (!prices::load(fresh))
         {
             std::snprintf(detail, detail_len, "v%d written but did not load back", version);
             ESP_LOGE(TAG, "%s", detail);
             return false;
         }
 
-        purchase_task::set_prices(fresh, coin, purchase);
+        purchase_task::set_prices(fresh);
 
         // The stock baseline rides in the same payload. Heap, briefly: it is
         // ~550 bytes, this task's stack also carries TLS, and static DRAM is full.

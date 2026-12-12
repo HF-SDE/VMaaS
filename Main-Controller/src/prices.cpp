@@ -16,6 +16,7 @@ namespace
 {
     constexpr const char *TAG = "prices";
     constexpr const char *PATH = "/storage/prices.json";
+    constexpr const char *CASH_PATH = "/storage/cash.json";
     /// Generous for 32 slots plus the cash block, and still small next to the
     /// 8 KB the TLS handshake wants.
 
@@ -50,14 +51,62 @@ namespace
         const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
         if (cJSON_IsBool(item)) out = cJSON_IsTrue(item);
     }
+
+    /// The configuration's spelling of @p policy, for the log.
+    const char *policy_name(prices::QueueFullPolicy policy)
+    {
+        return policy == prices::QueueFullPolicy::StopSelling ? "stop_selling" : "keep_selling";
+    }
+
+    /// Reads obj[key] as a QueueFullPolicy. Leaves @p out untouched when the
+    /// key is absent or null, like every other field here. A value this
+    /// build does not know is KeepSelling, with a warning: see
+    /// QueueFullPolicy for why.
+    void read_policy(const cJSON *obj, const char *key, prices::QueueFullPolicy &out)
+    {
+        const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
+        if (item == nullptr || cJSON_IsNull(item)) return;
+
+        const char *text = cJSON_IsString(item) ? item->valuestring : nullptr;
+        if (text != nullptr && std::strcmp(text, "stop_selling") == 0)
+        {
+            out = prices::QueueFullPolicy::StopSelling;
+            return;
+        }
+
+        if (text == nullptr || std::strcmp(text, "keep_selling") != 0)
+        {
+            ESP_LOGW(TAG, "settings.%s is neither keep_selling nor stop_selling (%.32s); using keep_selling", key, text != nullptr ? text : "not a string");
+        }
+        out = prices::QueueFullPolicy::KeepSelling;
+    }
 }
 
 namespace prices
 {
-    /// Shared by load() and load_stock(); see load_stock().
+    /// Shared by load(), load_cash() and load_stock(). load_cash() runs once
+    /// at boot, before config_sync's task - the other caller - starts.
     static char load_buf[MAX_PAYLOAD];
 
-    bool load(vmaas::CoinConfig &coin, vmaas::PurchaseConfig &purchase, Table &table)
+    bool load_cash(vmaas::CoinConfig &coin, vmaas::PurchaseConfig &purchase, Table &table)
+    {
+        const int n = vmaas::fs::read_text_file(CASH_PATH, load_buf, sizeof(load_buf));
+        if (n < 0)
+        {
+            ESP_LOGE(TAG, "%s %s: no coin calibration, so no coin has a value until it is provisioned",
+                     CASH_PATH, n == -2 ? "is too large" : "not found or unreadable");
+            return false;
+        }
+
+        if (!parse_cash(load_buf, coin, purchase, table))
+        {
+            ESP_LOGE(TAG, "no coin calibration, so no coin has a value until %s is fixed", CASH_PATH);
+            return false;
+        }
+        return true;
+    }
+
+    bool load(Table &table)
     {
         char *buf = load_buf;
         const int n = vmaas::fs::read_text_file(PATH, buf, sizeof(load_buf));
@@ -73,7 +122,7 @@ namespace prices
             return false;
         }
 
-        return parse(buf, coin, purchase, table);
+        return parse(buf, table);
     }
 
     bool merge_store(const char *json)
@@ -202,7 +251,62 @@ namespace prices
         return parse_stock(load_buf, out);
     }
 
-    bool parse(const char *json, vmaas::CoinConfig &coin, vmaas::PurchaseConfig &purchase, Table &table)
+    bool parse_cash(const char *json, vmaas::CoinConfig &coin, vmaas::PurchaseConfig &purchase, Table &table)
+    {
+        if (json == nullptr) return false;
+
+        cJSON *cash = cJSON_Parse(json);
+        if (cash == nullptr || !cJSON_IsObject(cash))
+        {
+            ESP_LOGE(TAG, "%s is not a valid JSON object", CASH_PATH);
+            cJSON_Delete(cash);
+            return false;
+        }
+
+        read_bool(cash, "activeLow", coin.active_low);
+        read_u16(cash, "minPulseMs", coin.min_pulse_ms);
+        read_u16(cash, "trainGapMs", coin.train_gap_ms);
+        read_u32(cash, "paymentTimeoutMs", purchase.payment_timeout_ms);
+        read_bool(cash, "hasInhibit", purchase.has_inhibit);
+
+        const cJSON *cur = cJSON_GetObjectItemCaseSensitive(cash, "currency");
+        if (cJSON_IsString(cur) && cur->valuestring != nullptr && std::strlen(cur->valuestring) < sizeof(table.currency)) {
+            std::snprintf(table.currency, sizeof(table.currency), "%s", cur->valuestring);
+        }
+
+        const cJSON *values = cJSON_GetObjectItemCaseSensitive(cash, "valueByPulses");
+        if (cJSON_IsObject(values))
+        {
+            for (uint8_t p = 1; p <= vmaas::COIN_MAX_PULSES; ++p)
+            {
+                char key[4];
+                std::snprintf(key, sizeof(key), "%u", static_cast<unsigned>(p));
+                read_u32(values, key, coin.value_by_pulses[p]);
+            }
+        }
+
+        cJSON_Delete(cash);
+
+        bool any_value = false;
+        for (uint8_t p = 1; p <= vmaas::COIN_MAX_PULSES; ++p) {
+            if (coin.value_by_pulses[p] != 0) any_value = true;
+        }
+        if (!any_value) {
+            ESP_LOGE(TAG, "%s gives no coin a value: every coin adds no credit", CASH_PATH);
+        }
+
+        ESP_LOGI(TAG, "calibration: currency %s, coins %lu/%lu/%lu, timeout %lu ms, inhibit %s",
+                 table.currency,
+                 static_cast<unsigned long>(coin.value_by_pulses[1]),
+                 static_cast<unsigned long>(coin.value_by_pulses[2]),
+                 static_cast<unsigned long>(coin.value_by_pulses[3]),
+                 static_cast<unsigned long>(purchase.payment_timeout_ms),
+                 purchase.has_inhibit ? "yes" : "no");
+
+        return true;
+    }
+
+    bool parse(const char *json, Table &table)
     {
         if (json == nullptr) return false;
 
@@ -214,32 +318,8 @@ namespace prices
             return false;
         }
 
-        const cJSON *cash = cJSON_GetObjectItemCaseSensitive(root, "cash");
-        if (cJSON_IsObject(cash))
-        {
-            read_bool(cash, "activeLow", coin.active_low);
-            read_u16(cash, "minPulseMs", coin.min_pulse_ms);
-            read_u16(cash, "trainGapMs", coin.train_gap_ms);
-            read_u32(cash, "paymentTimeoutMs", purchase.payment_timeout_ms);
-            read_bool(cash, "hasInhibit", purchase.has_inhibit);
-
-
-            const cJSON *cur = cJSON_GetObjectItemCaseSensitive(cash, "currency");
-            if (cJSON_IsString(cur) && cur->valuestring != nullptr && std::strlen(cur->valuestring) < sizeof(table.currency)) {
-                    std::snprintf(table.currency, sizeof(table.currency), "%s", cur->valuestring);
-                }
-
-            const cJSON *values = cJSON_GetObjectItemCaseSensitive(cash, "valueByPulses");
-            if (cJSON_IsObject(values))
-            {
-                for (uint8_t p = 1; p <= vmaas::COIN_MAX_PULSES; ++p)
-                {
-                    char key[4];
-                    std::snprintf(key, sizeof(key), "%u", static_cast<unsigned>(p));
-                    read_u32(values, key, coin.value_by_pulses[p]);
-                }
-            }
-        }
+        // A `cash` block is not read: the calibration is cash.json's (see
+        // prices.h).
 
         const cJSON *list = cJSON_GetObjectItemCaseSensitive(root, "prices");
         if (cJSON_IsArray(list))
@@ -262,18 +342,30 @@ namespace prices
             }
         }
 
+        const cJSON *settings = cJSON_GetObjectItemCaseSensitive(root, "settings");
+        if (cJSON_IsObject(settings))
+        {
+            read_policy(settings, "queueFullPolicy", table.queue_full_policy);
+        }
+
         cJSON_Delete(root);
         table.loaded = true;
 
-        ESP_LOGI(TAG, "loaded: currency %s, coins %lu/%lu/%lu, timeout %lu ms, inhibit %s",
-                 table.currency,
-                 static_cast<unsigned long>(coin.value_by_pulses[1]),
-                 static_cast<unsigned long>(coin.value_by_pulses[2]),
-                 static_cast<unsigned long>(coin.value_by_pulses[3]),
-                 static_cast<unsigned long>(purchase.payment_timeout_ms),
-                 purchase.has_inhibit ? "yes" : "no");
+        unsigned priced = 0;
+        for (uint8_t slot = 1; slot <= MAX_SLOT; ++slot) {
+            if (table.by_slot[slot] != 0) ++priced;
+        }
+        ESP_LOGI(TAG, "loaded: %u priced slots, queue full: %s", priced, policy_name(table.queue_full_policy));
 
         return true;
+    }
+
+    void apply_backend(Table &live, const Table &fresh)
+    {
+        char currency[sizeof(live.currency)];
+        std::memcpy(currency, live.currency, sizeof(currency));
+        live = fresh;
+        std::memcpy(live.currency, currency, sizeof(currency));
     }
 
     uint32_t for_slot(const Table &table, uint8_t slot)

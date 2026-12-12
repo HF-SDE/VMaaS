@@ -1,11 +1,18 @@
 import { Suspense } from "react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { QueueFullPolicySummary } from "@/components/queue-full-policy-summary"
 import { RoleGate } from "@/components/role-gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getSession, requirePermission } from "@/lib/dal"
 import { hasPermission } from "@/lib/permissions"
+import {
+  QUEUE_FULL_POLICY_TITLE,
+  policySourceText,
+  type InheritSource,
+} from "@/lib/queue-full-policy"
 import { formatDate } from "@/lib/utils"
 import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 
@@ -72,6 +79,11 @@ export async function MachineDetailLoader({
   }
 
   const site = machine.site
+  // A machine with no value of its own follows its site, and the backend's
+  // `inheritedQueueFullPolicy` has already resolved the site's value against
+  // the organization's. The organization is the fallback for a machine with
+  // no site, which this read does not return today.
+  const inheritsFrom: InheritSource = machine.siteId ? "site" : "organization"
 
   return (
     <>
@@ -102,6 +114,11 @@ export async function MachineDetailLoader({
                 id={machine.id}
                 name={machine.name}
                 site={{ id: site.id, name: site.name }}
+                queueFullPolicy={machine.queueFullPolicy}
+                inheritance={{
+                  source: inheritsFrom,
+                  policy: machine.inheritedQueueFullPolicy,
+                }}
                 canDelete={machine.canDelete}
               />
             </RoleGate>
@@ -121,6 +138,7 @@ export async function MachineDetailLoader({
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="preview">Preview</TabsTrigger>
+          <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="flex flex-col gap-4">
@@ -165,6 +183,27 @@ export async function MachineDetailLoader({
               </VendingMachine>
             </>
           )}
+        </TabsContent>
+        <TabsContent value="settings">
+          {/* Read-only: the value is changed in the Edit dialog, beside the
+              site it may inherit from. */}
+          <Card className="max-w-2xl">
+            <CardHeader>
+              <CardTitle>{QUEUE_FULL_POLICY_TITLE}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <QueueFullPolicySummary
+                policy={
+                  machine.queueFullPolicy ?? machine.inheritedQueueFullPolicy
+                }
+                source={policySourceText(
+                  machine.queueFullPolicy,
+                  "machine",
+                  inheritsFrom
+                )}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </>

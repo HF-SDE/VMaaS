@@ -51,7 +51,10 @@ sale in the app.
 
 - Today the machines report cash sales, either as completed or as failed.
 - A machine that is offline keeps its sales and sends them when it is back
-  online.
+  online. Only if it stays offline so long that its sales queue fills up
+  (about 240 sales) and it is set to **Keep selling** does it delete its oldest
+  unsent sales, which then never appear here. See
+  [Organization settings](organization-settings.md#when-the-sales-queue-is-full).
 - The price on a sale is the price the machine charged. Changing a product's or
   a slot's price later does not change past sales.
 - Each completed sale takes one item off the slot's stock on record.
@@ -198,7 +201,7 @@ there for sales that have that status. Nothing in the app sets it today.
 | **Access denied** with "You do not have access to sales." | Your role does not have `sale:read`. Ask an owner or admin. |
 | "Could not load sales: …" | The sales could not be loaded. Reload the page. If it keeps happening, report the text after "Could not load sales:". |
 | "No results." | No sale matches your search and filters. Click **Reset**. |
-| A sale you expect is missing | The page shows sales as they were when you opened it. Reload the page. If the machine was offline, the sale arrives when it is back online. |
+| A sale you expect is missing | The page shows sales as they were when you opened it. Reload the page. If the machine was offline, the sale arrives when it is back online. After a very long offline period, the machine may have deleted it from a full sales queue; such a sale never arrives. See [At the machine](at-the-machine.md#when-the-sales-queue-is-full). |
 | "No product" in the **Product** column | No product is recorded for the sale, for example because the slot had no product when it sold. The sale still counts in the revenue if it is completed. |
 | **Date** and **Completed** are far apart | The machine sent the sale later, usually because it was offline. **Completed** is when the sale happened. |
 | A machine or site is missing from the filter lists | The lists only hold machines and sites that have at least one sale. When a site is picked, the machine list only holds that site's machines. |

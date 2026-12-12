@@ -244,10 +244,10 @@ Every organization is created with these four roles:
 
 | Role | What it can do out of the box | Can it be changed? |
 | --- | --- | --- |
-| **owner** | Everything, including billing. The person who creates the organization becomes its first owner. | No. The owner card has no edit or delete button, and the server refuses both. |
-| **admin** | Every permission except `tenant:manage`, which no page uses yet. In practice everything an owner can do, except billing. | Yes: rename, change permissions, delete when unused. |
-| **operator** | Day-to-day work: see machines, sites, products, sales and alerts; edit slots and stock; resolve alerts. No access to **Users** or **Roles**. | Yes. |
-| **viewer** | Read-only: machines, sites, products, sales, alerts and the member list. | Yes. |
+| **owner** | Everything, including billing and changing the organization's settings. The person who creates the organization becomes its first owner. | No. The owner card has no edit or delete button, and the server refuses both. |
+| **admin** | Every permission except `tenant:manage`. In practice everything an owner can do, except billing and changing the organization's settings. An admin can still give a site or a machine a setting of its own. | Yes: rename, change permissions, delete when unused. |
+| **operator** | Day-to-day work: see machines, sites, products, sales, alerts and the organization's settings; edit slots and stock; resolve alerts. No access to **Users** or **Roles**. | Yes. |
+| **viewer** | Read-only: machines, sites, products, sales, alerts, the organization's settings and the member list. | Yes. |
 
 The [Permission reference](#permission-reference) lists exactly which permissions each default role starts with.
 
@@ -326,21 +326,21 @@ The pop-up says "Role deleted." and the card disappears. There is no undo.
 Every permission you can tick in the role editor, and exactly what it unlocks in the app.
 
 **Machines**, **Products**, **Sites**, **Sales** and **Machine alerts** appear in the sidebar for everyone. Opening one
-without its read permission shows the [access denied page](#the-access-denied-page). The dashboard simply leaves out
-the sections you are not allowed to see.
+without its read permission shows the [access denied page](#the-access-denied-page). **Settings**, like **Users** and
+**Roles**, only appears with its permission. The dashboard simply leaves out the sections you are not allowed to see.
 
 | Permission | What it unlocks | Default roles |
 | --- | --- | --- |
-| `tenant:manage` | Nothing yet. No page or action checks it. It does **not** give billing access: billing follows the **owner** role. | owner |
-| `tenant:view` | Nothing yet. No page or action checks it. | owner, admin, operator, viewer |
+| `tenant:manage` | Changing the organization's settings on the **Settings** page, such as what machines do when their sales queue is full. Without it that page is read-only. Needs `tenant:view` as well to reach the page. It does **not** give billing access: billing follows the **owner** role. | owner |
+| `tenant:view` | **Settings** in the sidebar and the **Organization settings** page, read-only. Also fills in the organization's value in **Use organization setting (…)** when you create a site. | owner, admin, operator, viewer |
 | `user:view` | **Users** in the sidebar and the **Members** page: names, emails, roles, join dates and user IDs. | owner, admin, viewer |
 | `user:manage` | On the Members page: **Remove from tenant**, and (together with `role:view`) **Invite member** and the **Role** dropdown. | owner, admin |
 | `role:view` | **Roles** in the sidebar and the **Roles** page. Also needed for **Invite member** and the **Role** dropdown on the Members page, which list your roles. | owner, admin |
 | `role:manage` | **New role**, and editing and deleting roles (except **owner**). Needs `role:view` as well to reach the page. | owner, admin |
 | `machine:read` | The **Machines** list and each machine's page, including its slots and stock. On the dashboard: the **Machines online**, **Needs service** and **Slots to restock** cards and the **Restock queue**. On **Machine alerts**: the **Go to machines** button. | owner, admin, operator, viewer |
-| `machine:write` | **Claim machine** (adding a machine with its setup code), and editing and deleting machines. | owner, admin |
+| `machine:write` | **Claim machine** (adding a machine with its setup code), and editing and deleting machines, including the machine's own **When the sales queue is full** setting. | owner, admin |
 | `site:read` | The **Sites** list and each site's page. The site search when you place a machine, and the site filter on **Machine alerts**. | owner, admin, operator, viewer |
-| `site:write` | **Create Site**, and editing and deleting sites. | owner, admin |
+| `site:write` | **Create Site**, and editing and deleting sites, including the site's own **When the sales queue is full** setting. | owner, admin |
 | `product:read` | The **Products** list and each product's page. The product search in **Edit slot**. | owner, admin, operator, viewer |
 | `product:write` | **Create Product**, and editing, archiving, unarchiving and deleting products. | owner, admin |
 | `slot:manage` | **Edit slot**: which product a slot sells, its stock and its price, and confirming a stock count. Without this permission **Edit slot** is not shown. | owner, admin, operator |
@@ -358,7 +358,8 @@ Billing is not controlled by a permission. It belongs to members whose role is t
 - Only owners can start or change the subscription, open the payment-method portal, cancel, and see invoices. Other
   members who try see "Only an owner can change billing for this organization." or "Only an owner can view the
   billing history for this organization."
-- A custom role with every permission ticked still cannot manage billing. Neither can `tenant:manage`.
+- A custom role with every permission ticked still cannot manage billing. Neither can `tenant:manage`, which only
+  lets a role change the organization's settings.
 - When the subscription is not active, owners are sent to the billing page to fix it. Everyone else sees a locked
   page saying an owner needs to reactivate billing.
 - The person who creates the organization is its first owner. You can have several owners: invite someone as
@@ -426,6 +427,7 @@ If your session has expired you are sent to the sign-in page instead.
 | "You do not have permission to claim machines." | The server refused to add a machine. You are missing `machine:write`. |
 | "Only super admins have access to this page." | You opened a super admin page. |
 | "You do not have access to alerts." | You opened **Machine alerts** without `alert:read`. |
+| "You do not have access to the organization's settings." | You opened **Settings** without `tenant:view`. |
 | "You don't have access to this page." | No specific reason was given. |
 
 To get access, ask an owner or admin to give you a role with the permission you need, or to add the permission to
@@ -484,4 +486,5 @@ your role.
 - [Sites](sites.md)
 - [Sales](sales.md)
 - [Machine alerts](machine-alerts.md)
+- [Organization settings](organization-settings.md)
 - [Super admin](super-admin.md)

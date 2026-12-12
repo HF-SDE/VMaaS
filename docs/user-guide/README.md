@@ -24,12 +24,13 @@ New to VMaaS? This is the order most organizations go through. Each step links t
 | 4 | Invite your colleagues and give each one a role. | Owner or admin | [Users and roles](users-and-roles.md#invite-a-member) |
 | 5 | Create the sites where your machines stand. | Owner or admin | [Sites](sites.md#create-a-site) |
 | 6 | Create the products you sell, with their prices. | Owner or admin | [Products](products.md#create-a-product) |
-| 7 | Claim a machine with the serial number on it, and get its setup code. | Owner or admin | [Machines](machines.md#add-claim-a-machine) |
-| 8 | Put the machine on Wi-Fi and type the setup code on its keypad. | Technician | [First-time machine setup](../guides/first-time-setup.md), [At the machine](at-the-machine.md#activation-entering-the-setup-code) |
-| 9 | Choose a product and price for each slot, fill the machine and confirm the counts. | Owner, admin or operator | [Machines](machines.md#edit-a-slot) |
-| 10 | Follow sales, stock and alerts from the dashboard. | Everyone | [Dashboard](dashboard.md) |
+| 7 | Optional: choose what your machines do if they are offline so long that their sales queue fills up. They keep selling unless you change it. | Owner | [Organization settings](organization-settings.md) |
+| 8 | Claim a machine with the serial number on it, and get its setup code. | Owner or admin | [Machines](machines.md#add-claim-a-machine) |
+| 9 | Put the machine on Wi-Fi and type the setup code on its keypad. | Technician | [First-time machine setup](../guides/first-time-setup.md), [At the machine](at-the-machine.md#activation-entering-the-setup-code) |
+| 10 | Choose a product and price for each slot, fill the machine and confirm the counts. | Owner, admin or operator | [Machines](machines.md#edit-a-slot) |
+| 11 | Follow sales, stock and alerts from the dashboard. | Everyone | [Dashboard](dashboard.md) |
 
-Before step 7, a platform super admin must have registered the machine and set up its slot layout. See
+Before step 8, a platform super admin must have registered the machine and set up its slot layout. See
 [Super admin](super-admin.md#set-up-a-new-machine-for-a-customer).
 
 ---
@@ -43,12 +44,13 @@ Before step 7, a platform super admin must have registered the machine and set u
 | [Dashboard](dashboard.md) | The home page: the key figures, **Needs attention**, resolving alerts, the **Restock queue**, sales totals, the revenue chart, top products and the sales map. |
 | [Sales](sales.md) | The **Sales** page: sale statuses, totals, the table, search, filters, date ranges, sorting and columns. |
 | [Machine alerts](machine-alerts.md) | The **Machine alerts** page: every alert type and what raises it, the alert log, search, filters, resolving alerts and live updates. |
-| [Machines](machines.md) | The machine list, claiming a machine, the setup code, machine statuses, the machine page, editing a machine or a slot, restocking and counts, how changes reach the machine, and deleting a machine. |
+| [Machines](machines.md) | The machine list, claiming a machine, the setup code, machine statuses, the machine page and its **Settings** tab, editing a machine or a slot, restocking and counts, how changes reach the machine, and deleting a machine. |
 | [Products](products.md) | The product list, creating, editing, archiving and deleting products, and what a price change does on your machines. |
-| [Sites](sites.md) | The site list, creating a site step by step, address search and the map pin, contacts, editing and deleting sites. |
+| [Sites](sites.md) | The site list, creating a site step by step, address search and the map pin, contacts, the site's own settings, editing and deleting sites. |
 | [Users and roles](users-and-roles.md) | Members, invitations, changing roles, removing members, custom roles, every permission explained, and the access denied page. |
+| [Organization settings](organization-settings.md) | The **Settings** page: what machines do when their sales queue is full, and how a site or a machine can override the organization's choice. |
 | [Super admin](super-admin.md) | For platform super admins: registering machines, the slot layout editor, motor pins, publishing a configuration to a machine and rolling back. |
-| [At the machine](at-the-machine.md) | What customers and technicians experience at the vending machine: buying and paying, every display message, the service door, offline behaviour, activation and how it all shows up in the app. |
+| [At the machine](at-the-machine.md) | What customers and technicians experience at the vending machine: buying and paying, every display message, the service door, offline behaviour and a full sales queue, activation and how it all shows up in the app. |
 | [First-time machine setup](../guides/first-time-setup.md) | Bringing a new machine online: Wi-Fi setup from the keypad or a phone, and every keypad key. |
 
 ---
@@ -68,6 +70,7 @@ guide that explains it.
 | **Management** > **Machine alerts** | The alert log | `alert:read` (the **Go to machines** button also needs `machine:read`) | [Machine alerts](machine-alerts.md) |
 | **Access** > **Users** | Members of the organization | `user:view` | [Users and roles](users-and-roles.md#the-members-page) |
 | **Access** > **Roles** | Roles and their permissions | `role:view` | [Users and roles](users-and-roles.md#the-roles-page) |
+| **Settings** | The organization's settings | `tenant:view` (changing them needs `tenant:manage`) | [Organization settings](organization-settings.md) |
 | **Super admin** | Set up machines and the slot layout editor | Platform super admin | [Super admin](super-admin.md) |
 | Account menu > **Account** | Your profile, plan and invoices | Signed in | [Account and billing](account-and-billing.md) |
 
@@ -83,10 +86,10 @@ Every new organization gets four roles. Owners and admins can change them and cr
 
 | Role | Typical use | Can |
 | --- | --- | --- |
-| **owner** | The person responsible for the organization | Everything, including billing. Only owners can pay for or cancel the subscription. |
-| **admin** | Day-to-day managers | Everything except billing: users, roles, machines, sites, products, slots, sales and alerts. |
-| **operator** | People who fill and look after the machines | See machines, sites, products and sales; edit slots and counts; see and resolve alerts. |
-| **viewer** | People who only need to follow along | See users, machines, sites, products, sales and alerts. Cannot change anything. |
+| **owner** | The person responsible for the organization | Everything, including billing. Only owners can pay for or cancel the subscription, and change the organization's settings. |
+| **admin** | Day-to-day managers | Everything except billing and the organization's settings: users, roles, machines, sites, products, slots, sales and alerts, including a site's or a machine's own settings. |
+| **operator** | People who fill and look after the machines | See machines, sites, products, sales and the organization's settings; edit slots and counts; see and resolve alerts. |
+| **viewer** | People who only need to follow along | See users, machines, sites, products, sales, alerts and the organization's settings. Cannot change anything. |
 
 ---
 
@@ -103,5 +106,6 @@ Every new organization gets four roles. Owners and admins can change them and cr
 | **Slot** | One compartment in a machine that holds one product. Each slot has a number, a product, a price, a capacity and a stock count. |
 | **Serial number** | The machine's ID on the platform, such as `VM-16FEE909`. You need it to claim a machine. |
 | **Setup code** | A one-time 8-digit code a technician types on the machine to connect it to your organization. |
+| **Sales queue** | The sales a machine has made but not yet sent to VMaaS, kept in the machine's memory while it is offline. It holds about 240 sales. What the machine does when it is full is a setting, see [Organization settings](organization-settings.md). |
 | **Alert** | A notice that a machine needs attention, for example because it went offline. |
 | **Super admin** | A person who runs the VMaaS platform itself. Super admins can see every organization. |

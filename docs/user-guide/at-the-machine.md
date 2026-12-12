@@ -30,6 +30,8 @@ Changes in the admin app that reach the machine need these permissions:
 | A slot's product, price or quantity, or confirming a slot's count | `slot:manage` | owner, admin, operator |
 | A product's price | `product:write` | owner, admin |
 | The slot layout and motor wiring | Super admin only | — |
+| What every machine does when its sales queue is full (the organization's setting) | `tenant:manage` | owner |
+| The same for one site, or for one machine | `site:write`, `machine:write` | owner, admin |
 | Seeing the results (sales, alerts) | `sale:read`, `alert:read` | owner, admin, operator, viewer |
 | Resolving an alert | `alert:resolve` | owner, admin, operator |
 
@@ -49,6 +51,7 @@ flowchart TD
     A([VMaaS: Pick Slot]) -- "type slot number, press #" --> B{Price and stock}
     B -- "no price" --> N[Not for sale<br/>4 s] --> A
     B -- "nothing left" --> S[Sold out<br/>4 s] --> A
+    B -- "sales queue full,<br/>Stop selling, nothing paid yet" --> Q[OUT OF SERVICE<br/>sales queue full<br/>4 s] --> A
     B -- "ok" --> P[Slot 12  15.00kr<br/>Insert  15.00kr]
     P -- "coin" --> P
     P -- "# on empty entry,<br/>nothing paid yet" --> C[Cancelled<br/>2 s] --> A
@@ -147,7 +150,8 @@ So `#` on an empty entry is the reliable way to back out of a slot choice.
 
 ### When the slot is empty or not for sale
 
-Before it opens the coin slot, the machine checks the chosen slot:
+Before it opens the coin slot, the machine checks the chosen slot. On a
+machine set to **Stop selling**, it also checks its queue of unsent sales:
 
 - `Not for sale` (4 seconds): the slot has no price. This happens when neither
   the slot nor its product has a price, when the price is 0, when the number
@@ -155,6 +159,10 @@ Before it opens the coin slot, the machine checks the chosen slot:
   the machine has not yet received a recent price change.
 - `Sold out` (4 seconds): the machine's stock count for the slot is 0. See
   [Stock on the machine](#stock-on-the-machine).
+- `OUT OF SERVICE` / `sales queue full` (4 seconds): the machine has been
+  offline so long that its queue of unsent sales is full, and it is set to
+  **Stop selling**. A customer who has already put money in is never stopped
+  this way. See [When the sales queue is full](#when-the-sales-queue-is-full).
 
 No money is taken in any of these cases, and nothing is recorded.
 
@@ -209,9 +217,10 @@ before: usually `VMaaS: Pick Slot`, or the slot and price during a purchase.
 | (unchanged) | `Timed out` | White | No coin for 60 s. Inserted money is kept; nothing is recorded. | 4 s |
 | (unchanged) | `Not for sale` | White | The slot has no price. | 4 s |
 | (unchanged) | `Sold out` | White | The slot has no stock left. | 4 s |
+| `OUT OF SERVICE` | `sales queue full` | White | The queue of unsent sales is full and the machine is set to **Stop selling**. No sale starts and no money is taken. See [When the sales queue is full](#when-the-sales-queue-is-full). | 4 s |
 | (unchanged) | `Cancelled` | White | The slot choice was cancelled before any money went in. | 2 s |
 | (unchanged) | `Slot 12 chosen` | White | Cash sales are off: the machine has no prices yet, or its coin input failed at start-up. The machine only notes the choice. See [Troubleshooting](#troubleshooting). | 2 s |
-| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be stored. The item may have been delivered. | 4 s |
+| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be written to the machine's memory (a flash error). The item may have been delivered. A full sales queue does not cause this. | 4 s |
 | (unchanged) | `Code: ***_` | White | A door code is being typed. Each digit shows as `*`. | Until `#`, or 15 s idle |
 | (unchanged) | `Door released` | White | The door code was right and the lock was released. | 2 s |
 | (unchanged) | `Door error` | White | The door code was right, but the lock could not be released. The door stays locked. | 2 s |
@@ -296,10 +305,10 @@ the network.
 | --- | --- |
 | Selling | Continues with the last prices and stock figures it received. |
 | Stock | Counted down on the machine with every sale. |
-| Sales | Each sale is saved on the machine as soon as the motor has answered, and survives power cuts. |
+| Sales | Each sale is saved in the machine's queue of unsent sales as soon as the motor has answered, and survives power cuts. |
 | Door releases | Saved on the machine in a separate queue. |
 | Wi-Fi | Reconnects by itself, retrying every few seconds at first and then about once a minute. No restart is needed. |
-| Price and stock changes made meanwhile | Delivered when the machine reconnects, if that is within 24 hours. Otherwise they arrive at the machine's next restart or with the next change you make. |
+| Price, stock and setting changes made meanwhile | Delivered when the machine reconnects, if that is within 24 hours. Otherwise they arrive at the machine's next restart or with the next change you make. |
 
 When the connection is back:
 
@@ -311,10 +320,10 @@ When the connection is back:
 
 Limits to keep in mind:
 
-- The machine can hold roughly 240 unsent sales. Past that, each further sale
-  shows `MACHINE FAULT` / `no sale recorded`: the item may be delivered, but the
-  sale is not stored and the machine's stock count is not reduced. Bring the
-  machine back online well before that.
+- The queue of unsent sales holds roughly 240 sales. What the machine does
+  once it is full is a setting, see
+  [When the sales queue is full](#when-the-sales-queue-is-full) below. Bring
+  the machine back online well before that.
 - The door-release queue holds 128 KB. If it fills, the oldest unsent records
   are dropped.
 
@@ -322,6 +331,34 @@ In the admin app, the machine shows as **Offline** about 45 seconds after it
 loses its connection, and an Offline alert is raised. The alert closes by itself
 when the machine connects again. See
 [What you see in the admin app](#what-you-see-in-the-admin-app).
+
+### When the sales queue is full
+
+The queue only fills on a machine that has been offline for a long time: it
+takes about 240 sales without a connection. A machine that is online sends
+each sale within seconds, so its queue stays nearly empty.
+
+What the machine does then is the setting **When the sales queue is full**.
+The owner chooses it for the whole organization, and a site or a single
+machine can have its own. See [Organization settings](organization-settings.md).
+
+| Situation | **Keep selling** (the default) | **Stop selling** |
+| --- | --- | --- |
+| A customer picks a slot | The sale goes ahead as usual. | `OUT OF SERVICE` / `sales queue full` shows for 4 seconds, then the idle screen. No sale starts and no coin is taken. |
+| The customer has already put money in | The sale goes ahead. | The sale goes ahead too. The machine cannot hand coins back, so it never refuses a customer who has paid. |
+| A sale is stored in the full queue | The machine deletes the oldest unsent sale to make room. That sale never reaches VMaaS. | Only happens for a customer who had already paid. The oldest unsent sale is deleted to make room, as with **Keep selling**. |
+| When it ends | Nothing changes at the machine. Once it is back online, the sales still in the queue are sent as usual. | The machine sells again by itself as soon as it is back online and has sent a few of its queued sales. No restart is needed. |
+
+Under both settings the machine's own stock count still goes down with every
+item it delivers, so `Sold out` stays right. A sale deleted from the queue,
+though, is not on the [Sales](sales.md) page, and the quantity in the admin app
+is not lowered for it. After a long offline period, count the machine's slots
+and correct the quantities in the admin app. See
+[Machines](machines.md#restock-a-slot-or-confirm-a-count).
+
+A change to the setting travels like a price change (see the next section). A
+machine that is offline only gets it when it reconnects, so changing the
+setting does nothing for a machine whose queue is already full.
 
 ---
 
@@ -344,19 +381,21 @@ starts, as soon as it has a network.
 | A slot's price, the product in a slot, or a product's price | Automatically, when you save | For the next customer, within seconds. A customer who is already paying keeps the price they were shown. |
 | A slot's quantity, a confirmed count | Automatically, when you save | Within seconds: `Sold out` follows the new figures. |
 | Slot layout and motor wiring (steps per vend, motor pins) | Only when a super admin publishes the layout. See [Super admin](super-admin.md). | Prices and stock at once. The wiring is passed to the motor board as soon as no purchase is under way, and the machine reports success once the motor board has accepted it. |
-| Coin values, payment timeout, coin-slot blocking | Not from the admin app | Set in the machine's own files; take effect after a restart. |
+| **When the sales queue is full**, for the organization, the machine's site or the machine | Automatically, when you save | Within seconds. It only changes anything while the queue is full. |
+| Coin values, payment timeout, coin-slot blocking | Not from the admin app | Set in the machine's own `cash.json`; take effect after a restart. |
 | Door code and timings | Not from the admin app | Set in the machine's own configuration file; take effect after a restart. |
 | Product names and images | — | Never shown on the machine. The display shows only slot numbers and prices. |
 
 Automatic sending only starts once the machine has had a configuration
 published at least once. That happens on its own when the machine is
 activated, as long as every slot in its layout has motor pins. If it did not,
-price and stock changes are saved in the admin app but not sent, with no
-message about it, until a super admin publishes the layout.
+price, stock and setting changes are saved in the admin app but not sent, with
+no message about it, until a super admin publishes the layout.
 
 ### What you see when you save
 
-When you save a price or stock change, the admin app tells you what happened:
+When you save a change that reaches the machine, the admin app tells you what
+happened:
 
 | Message | Meaning |
 | --- | --- |
@@ -450,18 +489,22 @@ a change takes effect after a restart.
 | How long a paid vend may take before it counts as failed | `timings.dispense_timeout_ms` | 30 000 ms. 0 turns the limit off. |
 | Inactivity before a half-typed slot number is dropped | `timings.slot_entry_timeout_ms` | 10 000 ms |
 | How long `Cancelled`, `Door released`, `Wrong code` and `Slot 12 chosen` stay up | `timings.slot_entry_result_hold_ms` | 2 000 ms |
-| Coin values by pulse count | `cash.valueByPulses` in `prices.json` | 1 pulse = 5.00, 2 = 10.00, 3 = 20.00 |
-| Payment timeout | `cash.paymentTimeoutMs` in `prices.json` | 60 000 ms |
-| Coin-slot blocking wired | `cash.hasInhibit` in `prices.json` | `true` |
-| Currency code sent with each sale | `cash.currency` in `prices.json` | `DKK` |
+| Coin values by pulse count | `valueByPulses` in `cash.json` | 1 pulse = 5.00, 2 = 10.00, 3 = 20.00 |
+| Payment timeout | `paymentTimeoutMs` in `cash.json` | 60 000 ms |
+| Coin-slot blocking wired | `hasInhibit` in `cash.json` | `true` |
+| Currency code sent with each sale | `currency` in `cash.json` | `DKK` |
 
-Slot prices and stock in `prices.json` are replaced by the platform's
-configuration once the machine receives it. The coin settings are kept, since
-the platform does not send any.
+`prices.json` holds the slot prices, the stock and the
+**When the sales queue is full** setting. It is replaced by the platform's
+configuration once the machine receives it. The coin settings live in their
+own file, `cash.json`, which nothing on the machine or the platform writes, so
+nothing sent from the admin app can change how a coin is valued. A `cash`
+block in an older `prices.json` is ignored.
 
 Fixed in the firmware: the 4-second hold for purchase results, the 15-second
-door-code timeout, the 10-second gap between sales sent to the platform, and
-prices for slots 1–32 only.
+door-code timeout, the 10-second gap between sales sent to the platform, the
+size of the queue of unsent sales (64 KB, roughly 240 sales), and prices for
+slots 1–32 only.
 
 ---
 
@@ -473,9 +516,9 @@ prices for slots 1–32 only.
 | Every slot shows `Sold out` | The machine could not read its own sales list when it started. Record a restock or confirm a count in the admin app to send fresh stock figures. |
 | `Not for sale` | The slot has no price (neither the slot nor its product), the price is 0, the number typed is above 32 or is not a slot in the machine's layout, or the machine has not received the latest prices yet (for example because it is offline). |
 | `Slot 12 chosen` and nothing else happens; coins are not credited | Cash sales are off. Either the machine has not received a price list yet (cash sales start by themselves once it has, with no restart), or the coin input failed at start-up (restart the machine). |
-| A coin goes in but the `Insert` amount does not change | The coin's pulse count is not in the coin table, so it adds no credit. Check how the acceptor is programmed against `cash.valueByPulses`. The coin stays in the machine. |
+| A coin goes in but the `Insert` amount does not change | The coin's pulse count is not in the coin table, so it adds no credit. Check how the acceptor is programmed against `valueByPulses` in `cash.json`. The coin stays in the machine. |
 | Coins are refused at the idle screen | Correct on machines with coin-slot blocking. Choose a slot first. |
-| Coins are swallowed at the idle screen without credit | The machine is set up for coin-slot blocking (`cash.hasInhibit`), but the blocking line is not actually wired or working. Fix the wiring or change the setting. |
+| Coins are swallowed at the idle screen without credit | The machine is set up for coin-slot blocking (`hasInhibit` in `cash.json`), but the blocking line is not actually wired or working. Fix the wiring or change the setting. |
 | `#` does nothing after a coin went in | Correct by design. A purchase with money in it cannot be cancelled. |
 | `*` shows `Code: _` instead of cancelling | The machine has a door code, so `*` on an empty entry starts door-code entry. Press `*` again to leave it, and use `#` on an empty entry to cancel. |
 | `Timed out` after the customer inserted coins | No coin and no slot choice for 60 seconds. The money stays in the machine and nothing is recorded. |
@@ -483,13 +526,15 @@ prices for slots 1–32 only.
 | `SLOT 12 FAILED` straight after payment | The motor board refused the slot, usually because the slot is not in its wiring table. Ask a super admin to check and publish the layout. |
 | The item came out but the sale shows as **Failed** | The vend took longer than the dispense timeout. Raise `timings.dispense_timeout_ms`. |
 | `MOTOR CONFIG ERR`, red screen | The motor board has no valid slot configuration. If a layout has been published for the machine, it is re-sent to the motor board automatically (at most every 30 seconds) and the screen clears by itself. Otherwise ask a super admin to publish the layout, or fix the motor board's `config.json`. |
-| `MACHINE FAULT` / `no sale recorded` | The sale could not be saved: the store of unsent sales is full (roughly 240 sales offline) or the flash failed. Get the machine back online so the backlog empties. |
+| `OUT OF SERVICE` / `sales queue full` | The machine has been offline so long that its queue of unsent sales is full, and it is set to **Stop selling**. Get it back online; it sells again by itself once it has sent a few queued sales. Changing the setting in the admin app does not reach an offline machine. See [When the sales queue is full](#when-the-sales-queue-is-full). |
+| `MACHINE FAULT` / `no sale recorded` | The machine could not write the sale to its memory (a flash error). A full sales queue does not cause this. If it happens again, have a technician check the main controller. |
 | `Door error` | The code was right but the lock relay could not be driven, usually because it failed to start at boot. The door stays locked. Check the relay wiring and restart the machine. |
 | `Door released` but the door does not open | The relay fired. Check the lock's wiring and power. If the lock needs a longer pulse, raise `timings.door_unlock_ms` (2 000 ms at most). |
 | `Wrong code` with the right code | The door code is set in the machine's configuration file and may differ from what you expect. The shipped code is `1234`. |
 | The machine restarted by itself | Normal once every 60 days or so, after a certificate renewal. It waits until no purchase is under way. |
 | The machine sells but shows **Offline** in the admin app | It is selling offline. Check the site's Wi-Fi. Sales are sent once it reconnects. |
 | Sales appear in the admin app late, all at once | The machine was offline. The backlog is sent at about one sale every 10 seconds. |
+| After a long offline period, the cash box holds more than the Sales page shows and the quantities in the admin app are too high | The sales queue was full and the machine was set to **Keep selling**, so it deleted its oldest unsent sales. They cannot be recovered. Count the slots and correct the quantities. See [When the sales queue is full](#when-the-sales-queue-is-full). |
 | Alert "Configuration update did not reach the machine: no answer from the machine within 180 s" | The machine did not answer within 3 minutes, which is longer than a busy machine needs. Check its network. If it reports success later, the alert closes itself. |
 | Alert "…: v5 prices applied, wiring pending, machine busy" | Prices are live. The wiring is passed to the motor board when the machine is idle. The full configuration is applied again at the next restart. |
 | Alert "…: v5 wiring invalid" | The published layout fails the machine's checks. A super admin has to fix the layout and publish again. |
@@ -522,15 +567,17 @@ Every paid vend becomes one row on the [Sales](sales.md) page:
 Nothing is recorded for a cancelled choice, `Not for sale`, `Sold out`, or a
 payment that timed out. Overpayments and money from timed-out payments are in
 the cash box but not on the Sales page, so the cash box can hold more than the
-sales total.
+sales total. So is the money from sales the machine deleted from a full sales
+queue under **Keep selling**: those sales never reach the platform. See
+[When the sales queue is full](#when-the-sales-queue-is-full).
 
 ### Stock levels
 
 Each **Completed** sale lowers the slot's quantity by one on the machine's page
 (never below 0). **Failed** sales do not. If you counted or restocked the slot
 after a sale happened but before the sale reached the platform, your count
-already includes it and the quantity is not lowered again. See
-[Machines](machines.md).
+already includes it and the quantity is not lowered again. A sale deleted from
+a full sales queue never lowers it. See [Machines](machines.md).
 
 ### Status and alerts
 
@@ -543,8 +590,8 @@ the platform. Only two things at the machine raise alerts on the
 | "Machine went offline" (sometimes with a reason in brackets) | Offline | About 45 seconds after the machine loses its connection. | Automatically, when the machine connects again. |
 | "Configuration update did not reach the machine: …" | Error | The machine reported that a configuration failed, or an online machine did not answer within 3 minutes. | Automatically, when a later configuration is applied successfully. |
 
-Failed vends, motor errors, door releases and wrong door codes do not raise
-alerts. The machine never raises Tamper alerts.
+Failed vends, motor errors, door releases, wrong door codes and a full sales
+queue do not raise alerts. The machine never raises Tamper alerts.
 
 ---
 
@@ -555,6 +602,7 @@ alerts. The machine never raises Tamper alerts.
 - [Sales](sales.md): the sales page
 - [Machine alerts](machine-alerts.md): the alerts page
 - [Products](products.md): product prices
+- [Organization settings](organization-settings.md): what a machine does when its sales queue is full
 - [Super admin](super-admin.md): the machine layout editor and publishing
 - [Users and roles](users-and-roles.md): permissions
 - [User guide index](README.md)

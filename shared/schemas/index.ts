@@ -8,6 +8,7 @@ export * from "./general";
 export * from "./sites";
 export * from "./slots";
 export * from "./subscriptions";
+export * from "./queue-full-policy";
 export * from "./tenants";
 export * from "./ws";
 export * from "./user";

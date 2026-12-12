@@ -453,12 +453,16 @@ your account menu. In between, the navigation:
 | **Management** › **Machine alerts** | Machine alerts | Everyone | `alert:read` |
 | **Access** › **Users** | Users | Members with `user:view` | `user:view` |
 | **Access** › **Roles** | Roles | Members with `role:view` | `role:view` |
+| **Settings** | Organization settings | Members with `tenant:view` | `tenant:view` |
 | **Super admin** | Set up machines | Super admins only | Super admin |
 
 - With the default roles: **owner** and **admin** see **Access** with both
   **Users** and **Roles**; **viewer** sees a single **Access** link that opens
   **Users**; **operator** does not see **Access** at all. A group with only one
   visible item is shown as a single link with the group's name.
+- All four default roles see **Settings**. Only the **owner** can change what
+  it shows; everyone else sees it read-only. See
+  [Organization settings](organization-settings.md).
 - All default roles have the read permissions for Sales, Machines, Products,
   Sites and Machine alerts. If a custom role lacks one, the item is still in the
   sidebar, but opening it shows the access-denied page (**Access denied**) — see
@@ -542,9 +546,10 @@ There is no theme button; the **d** key is the only switch.
 Short messages (toasts) appear in a corner of the screen to confirm what you did
 or tell you what went wrong. They disappear on their own.
 
-One kind follows you around the app: when you save a product or a slot, or
-confirm a slot's stock count, VMaaS tells you whether each affected machine got
-the update.
+One kind follows you around the app: when you save a product or a slot,
+confirm a slot's stock count, or change what machines do when their sales queue
+is full (for the organization, a site or a machine), VMaaS tells you whether
+each affected machine got the update.
 
 | Toast | Meaning |
 | --- | --- |
@@ -610,5 +615,6 @@ There is no notification counter in the sidebar.
 - [Sites](sites.md)
 - [Sales](sales.md)
 - [Machine alerts](machine-alerts.md)
+- [Organization settings](organization-settings.md)
 - [Super admin](super-admin.md)
 - [First-time machine setup](../guides/first-time-setup.md)

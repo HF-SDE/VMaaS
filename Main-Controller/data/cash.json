@@ -1,0 +1,9 @@
+{
+  "currency": "DKK",
+  "valueByPulses": { "1": 500, "2": 1000, "3": 2000 },
+  "activeLow": true,
+  "minPulseMs": 15,
+  "trainGapMs": 250,
+  "paymentTimeoutMs": 60000,
+  "hasInhibit": true
+}

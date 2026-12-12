@@ -49,15 +49,13 @@ namespace
     /// begin() found no prices, so cash sales wait for the first ones from
     /// set_prices(). Main task only.
     bool waiting_for_prices = false;
-    /// The cash calibration that came with the latest set_prices(), for a
-    /// machine still waiting for its first prices. Guarded by price_mutex.
+    /// set_prices() has delivered prices, for a machine still waiting for
+    /// its first ones. Guarded by price_mutex.
     bool late_prices = false;
-    vmaas::CoinConfig late_coin_cfg;
-    vmaas::PurchaseConfig late_purchase_cfg;
 
     /**
-     * @brief Guards `table`, plus `stock` and the late_* fields as noted
-     *        there; not the rest of this file's state.
+     * @brief Guards `table`, plus `stock` and `late_prices` as noted there;
+     *        not the rest of this file's state.
      *
      * Everything else here belongs to the main task. `table` is the one piece
      * config_sync writes from its own task, and both of its readers matter:
@@ -102,8 +100,17 @@ namespace
     /// record - there is no other path a PurchaseOutput can reach the rest
     /// of this file by.
     vmaas::PurchaseState prev_state_ = vmaas::PurchaseState::Idle;
+    /// The credit_minor of that same last PurchaseOutput, set next to
+    /// prev_state_ and complete for the same reason: every coin reaches
+    /// `machine` through tick(), which applies its output at once. Non-zero
+    /// means a customer's money is in the machine, which on one with no
+    /// INHIBIT line can happen before any slot is chosen. on_slot_confirmed()
+    /// reads it so the stop_selling policy never refuses a sale that has
+    /// been paid into. Kept here because Purchase has no getter, and asking
+    /// it for an output just to read this would consume its one-shot flags.
+    uint32_t prev_credit_minor_ = 0;
     /// Hold timer for notices that are not a purchase state: "Not for sale",
-    /// "Sold out" and "MACHINE FAULT". It never touches
+    /// "Sold out", "OUT OF SERVICE" and "MACHINE FAULT". It never touches
     /// `machine` and its expiry never calls reset() - see tick().
     uint32_t notice_until_ms = 0;
     uint32_t last_dropped_edges = 0;
@@ -317,6 +324,7 @@ namespace
     {
         const bool was_already_settled = (prev_state_ == vmaas::PurchaseState::Settled);
         prev_state_ = o.state;
+        prev_credit_minor_ = o.credit_minor;
 
         // Also shut while the motor-fault banner is up: see set_motor_fault().
         port.set_inhibit(o.inhibit_coins || motor_fault_active_);
@@ -430,12 +438,7 @@ namespace
         bool arrived = false;
         if (xSemaphoreTake(price_mutex, portMAX_DELAY) == pdTRUE)
         {
-            if (late_prices)
-            {
-                coin_cfg = late_coin_cfg;
-                purchase_cfg = late_purchase_cfg;
-                arrived = true;
-            }
+            arrived = late_prices;
             xSemaphoreGive(price_mutex);
         }
         if (!arrived) return;
@@ -485,7 +488,12 @@ namespace purchase_task
         ESP_LOGI(TAG, "stock: %s, %u own sales pending", stock.has_baseline() ? "enforced" : "not published yet",
                  static_cast<unsigned>(stock.own_sale_count()));
 
-        if (!prices::load(coin_cfg, purchase_cfg, table))
+        // The machine's own calibration and currency, then the backend's
+        // prices: two files, see prices.h. A missing cash.json is logged
+        // there and leaves the defaults. The calibration is read even without
+        // prices, so start_cash() has it when the first ones arrive.
+        prices::load_cash(coin_cfg, purchase_cfg, table);
+        if (!prices::load(table))
         {
             ESP_LOGE(TAG, "no price table: cash sales start when the first prices arrive");
             waiting_for_prices = true;
@@ -495,7 +503,7 @@ namespace purchase_task
         return start_cash();
     }
 
-    void set_prices(const prices::Table &fresh, const vmaas::CoinConfig &coin, const vmaas::PurchaseConfig &purchase)
+    void set_prices(const prices::Table &fresh)
     {
         if (price_mutex == nullptr)
         {
@@ -504,10 +512,8 @@ namespace purchase_task
         }
 
         if (xSemaphoreTake(price_mutex, portMAX_DELAY) != pdTRUE) return;
-        table = fresh;
+        prices::apply_backend(table, fresh);
         // Used only if cash sales are still waiting for their first prices.
-        late_coin_cfg = coin;
-        late_purchase_cfg = purchase;
         late_prices = true;
         xSemaphoreGive(price_mutex);
 
@@ -539,10 +545,12 @@ namespace purchase_task
 
         uint32_t price = 0;
         bool sold_out = false;
+        prices::QueueFullPolicy queue_full_policy = prices::QueueFullPolicy::KeepSelling;
         if (price_mutex != nullptr && xSemaphoreTake(price_mutex, portMAX_DELAY) == pdTRUE)
         {
             price = prices::for_slot(table, slot);
             sold_out = stock_store::sold_out(stock, slot);
+            queue_full_policy = table.queue_full_policy;
             xSemaphoreGive(price_mutex);
         }
 
@@ -558,6 +566,21 @@ namespace purchase_task
         {
             ESP_LOGI(TAG, "slot %u is sold out", static_cast<unsigned>(slot));
             show(nullptr, "Sold out");
+            notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
+            return;
+        }
+
+        // Under stop_selling, a full queue of unsent sales refuses the sale
+        // here, before it starts: its line is appended only once the motor
+        // has answered, and append() would then delete an older sale to make
+        // room (see outbox.h). Not once money is in, though: the machine
+        // cannot hand coins back, so refusing would keep the money and
+        // deliver nothing. That sale goes ahead as under keep_selling.
+        // has_room() reads the flash, so it is asked last.
+        if (queue_full_policy == prices::QueueFullPolicy::StopSelling && prev_credit_minor_ == 0 && !outbox::has_room())
+        {
+            ESP_LOGE(TAG, "sales queue is full and the policy is stop_selling: slot %u refused until queued sales are sent", static_cast<unsigned>(slot));
+            show("OUT OF SERVICE", "sales queue full");
             notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
             return;
         }

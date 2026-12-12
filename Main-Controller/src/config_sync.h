@@ -10,10 +10,11 @@
  * fetches the *latest*, a QoS-1 message redelivered an hour late cannot apply
  * a stale configuration, and the broker never has to carry a payload.
  *
- * Prices and the currency go live immediately; the wiring is forwarded to
+ * Prices and settings go live immediately; the wiring is forwarded to
  * Motorcontrol by wiring_sync, and the command is reported applied only once
- * Motorcontrol has taken it. See purchase_task::set_prices() for
- * why the cash calibration in the same payload waits for a reboot.
+ * Motorcontrol has taken it. The coin calibration and the currency are not
+ * part of the configuration: they are the machine's own, in
+ * /storage/cash.json (see prices.h and purchase_task::set_prices()).
  */
 #include "esp_err.h"
 

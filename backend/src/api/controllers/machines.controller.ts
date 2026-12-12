@@ -10,6 +10,13 @@ import {
 } from "@vmaas/shared/schemas";
 import { Request, Response } from "express";
 
+import { prisma } from "@/lib/prisma";
+import { broadcast } from "@/lib/ws/server";
+
+import type { PricePublishOutcome } from "@vmaas/shared/types/configuration";
+
+import { watchSentPriceCommands } from "../services/configuration-sync.service";
+import { publishSlotStateService } from "../services/configuration.service";
 import {
   createMachineService,
   deleteMachineService,
@@ -205,12 +212,17 @@ export async function getMachineController(req: Request, res: Response) {
   return res.status(200).json(machine).end();
 }
 
+/**
+ * A changed queue-full policy or site republishes the machine; the answer
+ * carries the outcome as `publish`, as a slot price edit does, and `publish`
+ * is `[]` when nothing was republished.
+ */
 export async function updateMachineController(req: Request, res: Response) {
-  const { tenantId } = req;
+  const { tenantId, session } = req;
 
   const { params, body } = updateMachineSchema.parse(req);
 
-  const [error, machine] = await updateMachineService(tenantId!, params.id, body);
+  const [error, result] = await updateMachineService(tenantId!, params.id, body);
 
   if (error) {
     const reason = error.reason;
@@ -228,7 +240,23 @@ export async function updateMachineController(req: Request, res: Response) {
     }
   }
 
-  return res.status(200).json(machine).end();
+  // After the save has committed, so the publish reads the new values. The
+  // save has succeeded either way; a failed publish is logged, not reported.
+  const publish: PricePublishOutcome[] = [];
+  if (result.republish) {
+    const [publishError, outcome] = await publishSlotStateService(params.id, session!.user.id);
+    if (publishError) {
+      console.warn(`machines: machine ${params.id} not published: ${publishError.reason}: ${publishError.message}`);
+    } else {
+      publish.push(outcome);
+      watchSentPriceCommands(prisma, broadcast, tenantId!, publish);
+    }
+  }
+
+  return res
+    .status(200)
+    .json({ ...result.machine, publish })
+    .end();
 }
 
 export async function disableMachineController(req: Request, res: Response) {

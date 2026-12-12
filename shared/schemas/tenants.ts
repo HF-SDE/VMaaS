@@ -1,5 +1,19 @@
 import { z } from "zod/v4";
 
+import { queueFullPolicySchema } from "./queue-full-policy";
+
+/**
+ * `PATCH /api/tenants/settings`. Request-shaped so it runs through
+ * `validate()`. `queueFullPolicy` is required and never `null`: the
+ * organization is the level sites and machines inherit from, so it always has
+ * a value of its own.
+ */
+export const updateTenantSettingsSchema = z.object({
+  body: z.object({
+    queueFullPolicy: queueFullPolicySchema,
+  }),
+});
+
 /** Trimmed, so a name of only spaces is refused here, where the form can say
  *  so, rather than by the API. */
 export const createTenantSchema = z.object({

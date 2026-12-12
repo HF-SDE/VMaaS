@@ -302,7 +302,7 @@ namespace device_api
 
         if (!drop) return false;
 
-        if (outbox::drop_first() != ESP_OK)
+        if (outbox::drop_first(line) != ESP_OK)
         {
             ESP_LOGE(TAG, "sent but could not drop the line; it will be resent and deduplicated on eventId");
             return false;

@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 
 import * as Sentry from "@sentry/node";
 import { type Result, err, ok } from "@vmaas/shared/lib/error-handling";
+import { resolveQueueFullPolicy } from "@vmaas/shared/lib/queue-full-policy";
 import type { GetPaginatedResult } from "@vmaas/shared/types/data-table";
+import type { InheritedQueueFullPolicy, QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy";
 import {
   type GetSitesParams,
   SITE_SORT_FIELDS,
@@ -30,8 +32,19 @@ export type SiteNotFoundError = { reason: "SITE_NOT_FOUND"; message: string };
 export type SiteInUseError = { reason: "SITE_IN_USE"; message: string };
 export type UnknownSiteError = { reason: "UNKNOWN_ERROR"; message: string };
 
+/** A site row plus the policy it inherits from its tenant, as every read answers it. */
+export type SiteListItem = Site & InheritedQueueFullPolicy;
+
 /** A site row plus the usage fields `getSiteByIdService` derives. */
-export type SiteDetail = Site & SiteUsage;
+export type SiteDetail = SiteListItem & SiteUsage;
+
+/**
+ * What `updateSiteService` answers. `republish` says the site's queue-full
+ * policy changed, so its machines that follow it have to be republished; the
+ * controller does that, as the slot and product controllers do after a price
+ * edit.
+ */
+export type SiteUpdate = { site: SiteDetail; republish: boolean };
 
 /** The columns a write accepts. The coordinates are geocoder output rather than
  *  typed input, and the schemas hold them to a pair — see
@@ -47,7 +60,20 @@ export type SiteWriteData = {
   contactEmail?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  /** `null` clears the site's own value, so it inherits the tenant's again. */
+  queueFullPolicy?: QueueFullPolicy | null;
 };
+
+/** Read beside a site so `withInheritedPolicy` can say what it inherits. */
+const TENANT_POLICY_INCLUDE = { tenant: { select: { queueFullPolicy: true } } } as const;
+
+/** Swaps the included tenant for the one value a site inherits from it. */
+function withInheritedPolicy<T extends { tenant: { queueFullPolicy: QueueFullPolicy } }>({
+  tenant,
+  ...site
+}: T): Omit<T, "tenant"> & InheritedQueueFullPolicy {
+  return { ...site, inheritedQueueFullPolicy: resolveQueueFullPolicy(null, null, tenant.queueFullPolicy) };
+}
 
 function isSortField(value: string): value is SiteSortField {
   return (SITE_SORT_FIELDS as readonly string[]).includes(value);
@@ -73,9 +99,14 @@ function unknownError(action: string, cause: unknown): Result<UnknownSiteError, 
   });
 }
 
-export async function getSitesService(tenantId: string): Promise<Result<UnknownSiteError, Site[]>> {
+export async function getSitesService(tenantId: string): Promise<Result<UnknownSiteError, SiteListItem[]>> {
   try {
-    return ok(await prisma.site.findMany({ where: { tenantId }, orderBy: { name: "asc" } }));
+    const sites = await prisma.site.findMany({
+      where: { tenantId },
+      orderBy: { name: "asc" },
+      include: TENANT_POLICY_INCLUDE,
+    });
+    return ok(sites.map(withInheritedPolicy));
   } catch (error) {
     return unknownError("listing", error);
   }
@@ -91,7 +122,7 @@ export async function getSitesService(tenantId: string): Promise<Result<UnknownS
 export async function getSitesPageService(
   tenantId: string,
   params: GetSitesParams = {},
-): Promise<Result<UnknownSiteError, GetPaginatedResult<Site>>> {
+): Promise<Result<UnknownSiteError, GetPaginatedResult<SiteListItem>>> {
   const page = Math.max(0, Math.trunc(params.page ?? 0));
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.trunc(params.pageSize ?? DEFAULT_PAGE_SIZE)));
   const sortBy = params.sortBy && isSortField(params.sortBy) ? params.sortBy : DEFAULT_SORT_BY;
@@ -117,12 +148,13 @@ export async function getSitesPageService(
         orderBy: { [sortBy]: sortOrder },
         skip: page * pageSize,
         take: pageSize,
+        include: TENANT_POLICY_INCLUDE,
       }),
       prisma.site.count({ where }),
     ]);
 
     return ok({
-      data: sites,
+      data: sites.map(withInheritedPolicy),
       page,
       pageSize,
       pageCount: Math.ceil(totalCount / pageSize),
@@ -167,12 +199,15 @@ export async function simpleSiteSearchService(
   }
 }
 
+/** A new site has no machines yet, so whatever its policy, nothing is republished. */
 export async function createSiteService(
   tenantId: string,
   data: SiteWriteData & { name: string },
-): Promise<Result<UnknownSiteError, Site>> {
+): Promise<Result<UnknownSiteError, SiteListItem>> {
   try {
-    return ok(await prisma.site.create({ data: { ...data, tenantId } }));
+    return ok(
+      withInheritedPolicy(await prisma.site.create({ data: { ...data, tenantId }, include: TENANT_POLICY_INCLUDE })),
+    );
   } catch (error) {
     return unknownError("creating", error);
   }
@@ -191,12 +226,12 @@ export async function getSiteByIdService(
   try {
     const site = await prisma.site.findFirst({
       where: { id, tenantId },
-      include: { _count: { select: { machines: true } } },
+      include: { ...TENANT_POLICY_INCLUDE, _count: { select: { machines: true } } },
     });
 
     if (!site) return err(SITE_NOT_FOUND);
 
-    const { _count, ...rest } = site;
+    const { _count, ...rest } = withInheritedPolicy(site);
 
     return ok({ ...rest, machineCount: _count.machines, canDelete: _count.machines === 0 });
   } catch (error) {
@@ -204,12 +239,27 @@ export async function getSiteByIdService(
   }
 }
 
+/**
+ * `republish` is true only when the write changes the site's queue-full
+ * policy. A write that sends the value already saved is not a change, so a
+ * form that always sends the field does not republish every machine at the
+ * site on every address edit.
+ */
 export async function updateSiteService(
   tenantId: string,
   id: string,
   data: SiteWriteData,
-): Promise<Result<SiteNotFoundError | UnknownSiteError, SiteDetail>> {
+): Promise<Result<SiteNotFoundError | UnknownSiteError, SiteUpdate>> {
+  let republish = false;
+
   try {
+    // Only a write that names a policy pays for reading the old one.
+    if (data.queueFullPolicy !== undefined) {
+      const before = await prisma.site.findFirst({ where: { id, tenantId }, select: { queueFullPolicy: true } });
+      if (!before) return err(SITE_NOT_FOUND);
+      republish = before.queueFullPolicy !== data.queueFullPolicy;
+    }
+
     // updateMany rather than update: it takes the tenant in its filter, where
     // `update` only accepts a unique field and would write across tenants.
     const { count } = await prisma.site.updateMany({ where: { id, tenantId }, data });
@@ -219,7 +269,10 @@ export async function updateSiteService(
     return unknownError("updating", error);
   }
 
-  return getSiteByIdService(tenantId, id);
+  const [error, site] = await getSiteByIdService(tenantId, id);
+  if (error) return err(error);
+
+  return ok({ site, republish });
 }
 
 /**
