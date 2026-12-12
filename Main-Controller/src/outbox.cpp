@@ -2,10 +2,24 @@
  * @file outbox.cpp
  * @brief See outbox.h.
  *
- * drop_first() rewrites the file without its first line. That is O(n) per
- * send, which is fine: n is the backlog, the backlog is normally 0 or 1, and
- * the alternative — an offset file that must stay consistent with the data
- * file across power cuts — is two things to keep in step instead of one.
+ * Every change other than a plain append - dropping the sent line, deleting
+ * the oldest lines together with storing the new one, discarding a partial
+ * line - is one rewrite(): the new contents go to TMP_PATH, which is then
+ * renamed over PATH. That is O(n) per change, which is fine: n is the
+ * backlog, the backlog is normally 0 or 1, and the alternative — an offset
+ * file that must stay consistent with the data file across power cuts — is
+ * two things to keep in step instead of one.
+ *
+ * The rename replaces PATH atomically, so PATH is never missing, not even
+ * for a moment. Traced from source (esp_littlefs 1.22.3, as locked in
+ * dependencies.lock): managed_components/joltwallet__littlefs/src/
+ * esp_littlefs.c:2405-2430, vfs_littlefs_rename(), refuses only while either
+ * file is open (EBUSY) and otherwise calls lfs_rename(); src/littlefs/lfs.c:
+ * 3986-4070, lfs_rename_(), accepts an existing destination of the same type
+ * and drops it in the same lfs_dir_commit() that moves the source in
+ * (LFS_TYPE_DELETE for the old entry, then CREATE and LFS_FROM_MOVE). The
+ * littlefs README: "All POSIX operations, such as remove and rename, are
+ * atomic, even in event of power-loss."
  *
  * This file does NOT use vmaas::fs::read_text_file (see storage.h), even
  * though config_store, activation and prices all do. That helper reads an
@@ -55,12 +69,11 @@ namespace
      * drain task (drain_task in purchase_task.cpp) calls peek()/drop_first()
      * from its own FreeRTOS task, deliberately, so a slow HTTPS POST cannot
      * stall a customer mid-payment.
-     * Without this lock, drop_first()'s rewrite-in-place (read PATH, write
-     * TMP_PATH, remove PATH, rename TMP_PATH) can interleave with a
-     * concurrent append(): the drain task's std::remove(PATH) can delete a
-     * file that append() just wrote a brand-new, already-accepted, coin-
-     * backed sale into, and the following rename replaces it with a copy
-     * that predates that sale. That sale — already reported durable to its
+     * Without this lock, drop_first()'s rewrite (read PATH, write TMP_PATH,
+     * rename it over PATH) can interleave with a concurrent append(): the
+     * drain task's rename can replace a file that append() just wrote a
+     * brand-new, already-accepted, coin-backed sale into with a copy that
+     * predates that sale. That sale — already reported durable to its
      * caller, already dispensed a product — would vanish with no trace. This
      * is normal concurrent operation, not a crash window, so the lock is not
      * optional.
@@ -95,76 +108,131 @@ namespace
     }
 
     /**
-     * @brief Rescue a rewrite (drop_first() or discard_partial_line()) that
-     *        was interrupted between removing PATH and renaming TMP_PATH in.
+     * @brief Put TMP_PATH back as PATH when PATH is missing and TMP_PATH is
+     *        not.
      *
-     * Both of those functions read PATH, write the corrected contents to
-     * TMP_PATH, then std::remove(PATH) followed by std::rename(TMP_PATH,
-     * PATH). A power cut in that gap leaves PATH missing and TMP_PATH
-     * holding the real, undelivered backlog - potentially days of it, since
-     * that is exactly the outage this module exists to survive. Nothing else
-     * looks for TMP_PATH: the next append() would fopen(PATH, "ab"), create
-     * a fresh empty file, and silently orphan every line still in TMP_PATH
-     * forever. So this must run first, before begin() does anything else
-     * that assumes PATH is the whole story.
+     * rewrite() renames over PATH, so it never leaves that state itself. A
+     * firmware before it removed PATH first and then renamed TMP_PATH in,
+     * and a power cut in between left PATH missing and TMP_PATH holding the
+     * real, undelivered backlog - potentially days of it, since that is
+     * exactly the outage this module exists to survive. A write to PATH
+     * then would start a fresh queue and orphan every line in TMP_PATH, so
+     * this runs before every write (see recover()), not only at boot.
+     *
+     * @return ESP_FAIL when TMP_PATH is there but could not be renamed: the
+     *         caller must not write PATH then.
      */
-    void recover_orphaned_rewrite()
+    esp_err_t recover_orphaned_rewrite()
     {
         FILE *f = std::fopen(PATH, "rb");
         if (f != nullptr)
         {
             std::fclose(f);
-            return;
+            return ESP_OK;
         }
 
         FILE *tmp = std::fopen(TMP_PATH, "rb");
-        if (tmp == nullptr) return;
+        if (tmp == nullptr) return ESP_OK;
         std::fclose(tmp);
 
-        if (std::rename(TMP_PATH, PATH) == 0)
-        {
-            ESP_LOGW(TAG, "recovered an interrupted rewrite: %s -> %s", TMP_PATH, PATH);
-        }
-        else
+        if (std::rename(TMP_PATH, PATH) != 0)
         {
             ESP_LOGE(TAG, "found an orphaned %s but could not rename it into place", TMP_PATH);
+            return ESP_FAIL;
         }
+
+        ESP_LOGW(TAG, "recovered an interrupted rewrite: %s -> %s", TMP_PATH, PATH);
+        return ESP_OK;
+    }
+
+    /**
+     * @brief Replace PATH with its bytes [@p from, @p to), followed by
+     *        @p line and a newline unless @p line is nullptr.
+     *
+     * The one way PATH changes other than by a plain append. The new
+     * contents are written to TMP_PATH and renamed over PATH, which replaces
+     * it atomically (see the file comment): a power cut leaves the old queue
+     * or the new one, never neither and never a mix. Any read or write
+     * error, the close included, removes TMP_PATH and leaves PATH as it was.
+     *
+     * @param to End of the copied range; -1 copies to the end of PATH.
+     */
+    esp_err_t rewrite(long from, long to, const char *line, size_t len)
+    {
+        FILE *in = std::fopen(PATH, "rb");
+        if (in == nullptr) return ESP_FAIL;
+
+        FILE *out = std::fopen(TMP_PATH, "wb");
+        if (out == nullptr || std::fseek(in, from, SEEK_SET) != 0)
+        {
+            std::fclose(in);
+            if (out != nullptr) std::fclose(out);
+            std::remove(TMP_PATH);
+            ESP_LOGE(TAG, "could not start rewriting %s; it is left as it was", PATH);
+            return ESP_FAIL;
+        }
+
+        bool ok = true;
+        long pos = from;
+        int c;
+        while (ok && (to < 0 || pos < to) && (c = std::fgetc(in)) != EOF)
+        {
+            ok = std::fputc(c, out) == c;
+            ++pos;
+        }
+        ok = ok && std::ferror(in) == 0 && (to < 0 || pos == to);
+        if (ok && line != nullptr) {
+            ok = std::fwrite(line, 1, len, out) == len && std::fputc('\n', out) == '\n';
+        }
+        std::fclose(in);
+
+        // fclose() is what makes TMP_PATH durable on this VFS (see
+        // append_impl()), so its result counts as much as the writes'.
+        ok = std::fflush(out) == 0 && std::ferror(out) == 0 && ok;
+        ok = std::fclose(out) == 0 && ok;
+
+        if (!ok || std::rename(TMP_PATH, PATH) != 0)
+        {
+            std::remove(TMP_PATH);
+            ESP_LOGE(TAG, "rewriting %s failed; it is left as it was", PATH);
+            return ESP_FAIL;
+        }
+
+        return ESP_OK;
     }
 
     /**
      * @brief Drop a trailing line with no newline on it.
      *
-     * A power cut mid-append leaves exactly that. Keeping it would feed the
-     * backend a truncated event; discarding it loses one sale that was never
-     * durable in the first place.
+     * A power cut mid-append leaves exactly that, and so does an append
+     * whose write failed. Keeping it would feed the backend a truncated
+     * event, and the next append would be glued onto it; discarding it loses
+     * one sale that was never durable in the first place.
+     *
+     * @return ESP_FAIL when the fragment is there but could not be removed:
+     *         the caller must not append then.
      */
-    void discard_partial_line()
+    esp_err_t discard_partial_line()
     {
         FILE *in = std::fopen(PATH, "rb");
-        if (in == nullptr) return;
+        if (in == nullptr) return ESP_OK;
 
         std::fseek(in, 0, SEEK_END);
         const long size = std::ftell(in);
         if (size <= 0) { 
             std::fclose(in); 
-            return; 
+            return ESP_OK; 
         }
 
         std::fseek(in, size - 1, SEEK_SET);
         const int last = std::fgetc(in);
-        std::fclose(in);
-
-        if (last == '\n') return;
-
-        in = std::fopen(PATH, "rb");
-        FILE *out = std::fopen(TMP_PATH, "wb");
-        if (in == nullptr || out == nullptr)
+        if (last == '\n')
         {
-            if (in != nullptr) std::fclose(in);
-            if (out != nullptr) std::fclose(out);
-            return;
+            std::fclose(in);
+            return ESP_OK;
         }
 
+        std::rewind(in);
         long keep = 0;
         long pos = 0;
         int c;
@@ -173,97 +241,121 @@ namespace
             ++pos;
             if (c == '\n') keep = pos;
         }
-
-        std::rewind(in);
-        for (long i = 0; i < keep; ++i)
-            std::fputc(std::fgetc(in), out);
-
         std::fclose(in);
-        std::fflush(out);
-        std::fclose(out);
-        std::remove(PATH);
-        std::rename(TMP_PATH, PATH);
+
+        if (rewrite(0, keep, nullptr, 0) != ESP_OK) return ESP_FAIL;
 
         ESP_LOGW(TAG, "discarded a partial trailing line (%ld bytes lost)", size - keep);
+        return ESP_OK;
+    }
+
+    /// begin()'s recovery, also run under the lock before every write, so a
+    /// write never starts a fresh queue beside an orphaned TMP_PATH or lands
+    /// on a fragment. A failure means the write must not happen.
+    esp_err_t recover()
+    {
+        if (recover_orphaned_rewrite() != ESP_OK) return ESP_FAIL;
+        return discard_partial_line();
     }
 
     /// Lines append() has deleted to make room since boot. Logged with each
-    /// one, so a technician can see how much a long outage cost.
+    /// eviction, so a technician can see how much a long outage cost.
     size_t evicted_since_boot = 0;
 
     /**
-     * @brief Rewrite PATH without its first line.
-     *
-     * @param expected The line the drain sent (no newline). The first line is
-     *        removed only while it still equals this; nullptr removes it
-     *        unconditionally, which only append_impl() does, to make room,
-     *        and then the line is logged as lost.
+     * @brief Remove the first line if it is still @p expected, the line the
+     *        drain sent (no newline). See outbox::drop_first().
      */
     esp_err_t drop_first_impl(const char *expected)
     {
+        if (recover() != ESP_OK) return ESP_FAIL;
+
         FILE *in = std::fopen(PATH, "rb");
         if (in == nullptr) return ESP_OK;   // nothing to drop
 
         char line[outbox::MAX_LINE];
         if (std::fgets(line, sizeof(line), in) == nullptr)
         {
+            const bool empty = std::ferror(in) == 0;
             std::fclose(in);
-            std::remove(PATH);
+            if (!empty) return ESP_FAIL;
+            std::remove(PATH);   // empty: nothing in it to lose
             return ESP_OK;
         }
+        const long next = std::ftell(in);
+        std::fclose(in);
 
         char *nl = std::strchr(line, '\n');
         if (nl != nullptr) *nl = '\0';
 
-        if (expected != nullptr && std::strcmp(line, expected) != 0)
+        if (std::strcmp(line, expected) != 0)
         {
             // append() deleted the sent line while it was in flight. The
             // first line now was never sent: keep it.
-            std::fclose(in);
             ESP_LOGW(TAG, "the sent line was already deleted to make room; keeping the next one");
             return ESP_OK;
         }
 
-        FILE *out = std::fopen(TMP_PATH, "wb");
-        if (out == nullptr) { std::fclose(in); return ESP_FAIL; }
+        return next > 0 ? rewrite(next, -1, nullptr, 0) : ESP_FAIL;
+    }
 
-        int c;
-        while ((c = std::fgetc(in)) != EOF) {
-            std::fputc(c, out);
-        }
+    /**
+     * @brief append_impl() on a full queue: delete the oldest lines and
+     *        store @p line in one rewrite (see outbox.h).
+     *
+     * One line normally goes, as sale lines are about the same length. Each
+     * one is logged before the rewrite, so its contents survive in the log;
+     * whether it really went is logged after.
+     */
+    esp_err_t evict_and_append(const char *line, size_t len, size_t size)
+    {
+        FILE *in = std::fopen(PATH, "rb");
+        if (in == nullptr) return ESP_FAIL;
 
-        std::fclose(in);
-        std::fflush(out);
-        std::fclose(out);
-        std::remove(PATH);
-
-        if (std::rename(TMP_PATH, PATH) != 0) return ESP_FAIL;
-
-        if (expected == nullptr)
+        // Whole lines from the front, until the new one fits. A chunk that
+        // does not end in a newline is part of a line, so it goes too.
+        char old[outbox::MAX_LINE];
+        size_t from = 0;
+        unsigned count = 0;
+        bool whole = true;
+        while ((size - from + len + 1 > outbox::MAX_BYTES || !whole) &&
+               std::fgets(old, sizeof(old), in) != nullptr)
         {
-            ++evicted_since_boot;
-            ESP_LOGE(TAG, "queue is full: deleted the oldest unsent line to make room (%u since boot): %s", static_cast<unsigned>(evicted_since_boot), line);
+            const size_t n = std::strlen(old);
+            from += n;
+            whole = n > 0 && old[n - 1] == '\n';
+            if (whole)
+            {
+                old[n - 1] = '\0';
+                ++count;
+            }
+            ESP_LOGE(TAG, "queue is full: deleting the oldest unsent line to make room: %s", old);
+        }
+        const bool read_ok = std::ferror(in) == 0;
+        std::fclose(in);
+
+        if (!read_ok || !whole || size - from + len + 1 > outbox::MAX_BYTES ||
+            rewrite(static_cast<long>(from), -1, line, len) != ESP_OK)
+        {
+            ESP_LOGE(TAG, "queue is full and could not be rewritten: nothing was deleted, and the new line is not stored");
+            return ESP_FAIL;
         }
 
+        evicted_since_boot += count;
+        ESP_LOGE(TAG, "queue is full: deleted %u oldest unsent line(s) to make room (%u since boot)", count, static_cast<unsigned>(evicted_since_boot));
         return ESP_OK;
     }
 
     esp_err_t append_impl(const char *line, size_t len)
     {
-        // Full: delete the oldest lines until this one fits (see outbox.h).
-        // One is normally enough, as sale lines are about the same length.
-        size_t size = file_size();
-        while (size > 0 && size + len + 1 > outbox::MAX_BYTES)
+        if (recover() != ESP_OK)
         {
-            if (drop_first_impl(nullptr) != ESP_OK)
-            {
-                ESP_LOGE(TAG, "queue is full and the oldest line could not be deleted");
-                return ESP_FAIL;
-            }
-            const size_t after = file_size();
-            if (after >= size) return ESP_FAIL;   // no progress: do not loop
-            size = after;
+            ESP_LOGE(TAG, "the queue could not be recovered; refusing to write to it");
+            return ESP_FAIL;
         }
+
+        const size_t size = file_size();
+        if (size + len + 1 > outbox::MAX_BYTES) return evict_and_append(line, len, size);
 
         FILE *f = std::fopen(PATH, "ab");
         if (f == nullptr) return ESP_FAIL;
@@ -281,12 +373,12 @@ namespace
         // lfs_file_close_() unconditionally calling lfs_file_sync_() before
         // it frees the file's buffers - so fclose() on this VFS always syncs
         // to physical flash, with no separate fsync() needed.
-        std::fflush(f);
-        std::fclose(f);
+        const bool flushed = std::fflush(f) == 0 && std::ferror(f) == 0;
+        const bool closed = std::fclose(f) == 0;
 
-        if (!wrote)
+        if (!wrote || !flushed || !closed)
         {
-            ESP_LOGE(TAG, "short write; the line may be partial");
+            ESP_LOGE(TAG, "write failed; any partial line is discarded before the next write");
             return ESP_FAIL;
         }
 
@@ -352,8 +444,9 @@ namespace outbox
 
         if (!lock()) return ESP_FAIL;
 
-        recover_orphaned_rewrite();
-        discard_partial_line();
+        if (recover() != ESP_OK) {
+            ESP_LOGE(TAG, "could not recover the queue file; every write retries first");
+        }
 
         if (nvs_err == ESP_OK)
         {
@@ -439,6 +532,16 @@ namespace outbox
         const esp_err_t result = append_impl(line, len);
         unlock();
         return result;
+    }
+
+    bool has_room()
+    {
+        if (!lock()) return false;
+        // append_impl() writes at most MAX_LINE - 1 bytes (text + newline),
+        // so this leaves it nothing to delete.
+        const bool room = file_size() + MAX_LINE <= MAX_BYTES;
+        unlock();
+        return room;
     }
 
     bool peek(char *buf, size_t buf_len)

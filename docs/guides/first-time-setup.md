@@ -194,6 +194,23 @@ The timings that belong to setup itself — the 5 s PIN phase, the 3 s hint, the
 2 s green hold, the 15 s connection timeout and the 2 s password reveal — are
 fixed in the firmware.
 
+### Coins and prices
+
+Two more files on the Main-Controller, each with one owner:
+
+| File | Owner | Holds |
+| --- | --- | --- |
+| `cash.json` | The machine | The coin calibration and the currency: `currency`, `valueByPulses`, `activeLow`, `minPulseMs`, `trainGapMs`, `paymentTimeoutMs`, `hasInhibit`, as one object at the top level of the file. |
+| `prices.json` | The backend | Prices, settings, stock and wiring, replaced by each configuration published from the backend. |
+
+`cash.json` is set on the bench: edit `Main-Controller/data/cash.json` and
+upload the filesystem image with `pio run -t uploadfs` from `Main-Controller/`
+(this replaces every file in the controller's storage, unsent sales included,
+so do it before the machine goes into service). Nothing the backend sends
+changes it, and it is read once, at boot. Without it the machine still starts, but gives no coin a value, and
+the boot log says so. The `prices.json` in the image is only a placeholder until
+the first publish.
+
 ## Physical keypad
 
 For reference, the plain layout the three keypad diagrams above are based on:
