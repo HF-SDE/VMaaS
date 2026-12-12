@@ -10,8 +10,14 @@
  * survives.
  *
  * append() returns only once the bytes are durable. A sale is appended once
- * the motor has answered, since its status is not known before, so
- * purchase_task checks has_room() before it starts one.
+ * the motor has answered, since its status is not known before.
+ *
+ * When the queue is full, append() deletes the oldest lines until the new
+ * one fits, and logs each one it deletes. The newest sale is the one whose
+ * product was just delivered and which the machine's own stock count relies
+ * on; the oldest are the ones a machine offline that long has least chance
+ * of delivering anyway. Because of that, drop_first() is told which line was
+ * sent: append() may already have deleted it while it was being sent.
  *
  * Thread safety: begin() must run once, before any other call, from a single
  * task at startup - it creates the internal lock. After that, append(),
@@ -32,30 +38,28 @@ namespace outbox
     /// the 512-byte buffer format_sale_line fills, so a line that library
     /// accepts can never be one this queue refuses.
     constexpr size_t MAX_LINE = 600;
-    /// Hard cap on the queue file. Past this, append() refuses rather than
-    /// overwrite history, so the caller must refuse the sale before it
-    /// starts: see has_room().
+    /// Hard cap on the queue file. Past this, append() deletes the oldest
+    /// lines to make room for the new one.
     constexpr size_t MAX_BYTES = 64 * 1024;
 
     /// Mount check, sequence counter restore, and partial-line recovery.
     /// Call once, from one task, before any other function in this file.
     esp_err_t begin();
 
-    /// Append one line durably. ESP_ERR_NO_MEM when the cap is reached.
+    /// Append one line durably. When the queue is full, the oldest lines are
+    /// deleted first, so a full queue never refuses a line.
     esp_err_t append(const char *line);
-
-    /// True while one more line of up to MAX_LINE fits under MAX_BYTES.
-    /// purchase_task is the only writer and settles one sale at a time, so a
-    /// purchase that saw true before it started can always append its sale.
-    bool has_room();
 
     /// Copy the oldest line into @p buf. False when the queue is empty, or
     /// when the oldest line does not fit in @p buf (never returns a
     /// truncated fragment).
     bool peek(char *buf, size_t buf_len);
 
-    /// Remove the oldest line. Call only after it has been accepted upstream.
-    esp_err_t drop_first();
+    /// Remove the oldest line if it is still @p sent: the line peek() gave
+    /// and the backend accepted. Call only after that. If append() deleted
+    /// it in the meantime to make room, the oldest line now is one that was
+    /// never sent, so it is kept and ESP_OK is returned.
+    esp_err_t drop_first(const char *sent);
 
     /// Lines waiting to be sent.
     size_t pending();

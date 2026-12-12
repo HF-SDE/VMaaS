@@ -90,9 +90,8 @@ namespace
     /// record - there is no other path a PurchaseOutput can reach the rest
     /// of this file by.
     vmaas::PurchaseState prev_state_ = vmaas::PurchaseState::Idle;
-    /// Hold timer for notices that are not a purchase state: "Not for sale",
-    /// "Sold out" and "OUT OF SERVICE". It never touches `machine` and its
-    /// expiry never calls reset() - see tick().
+    /// Hold timer for the cosmetic "Slot not for sale" notice ONLY. It never
+    /// touches `machine` and its expiry never calls reset() - see tick().
     uint32_t notice_until_ms = 0;
     uint32_t last_dropped_edges = 0;
     char last_row0[17] = {};
@@ -503,17 +502,6 @@ namespace purchase_task
         {
             ESP_LOGI(TAG, "slot %u is sold out", static_cast<unsigned>(slot));
             show(nullptr, "Sold out");
-            notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
-            return;
-        }
-
-        // The sale is written once the motor has answered, so the room for it
-        // is checked now, before the sale starts: a vend whose sale cannot be
-        // stored must not happen.
-        if (!outbox::has_room())
-        {
-            ESP_LOGE(TAG, "outbox is full; no sales until queued ones are sent");
-            show("OUT OF SERVICE", "sales queue full");
             notice_until_ms = static_cast<uint32_t>(xTaskGetTickCount() * portTICK_PERIOD_MS) + SETTLED_HOLD_MS;
             return;
         }

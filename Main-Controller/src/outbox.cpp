@@ -187,12 +187,82 @@ namespace
         ESP_LOGW(TAG, "discarded a partial trailing line (%ld bytes lost)", size - keep);
     }
 
+    /// Lines append() has deleted to make room since boot. Logged with each
+    /// one, so a technician can see how much a long outage cost.
+    size_t evicted_since_boot = 0;
+
+    /**
+     * @brief Rewrite PATH without its first line.
+     *
+     * @param expected The line the drain sent (no newline). The first line is
+     *        removed only while it still equals this; nullptr removes it
+     *        unconditionally, which only append_impl() does, to make room,
+     *        and then the line is logged as lost.
+     */
+    esp_err_t drop_first_impl(const char *expected)
+    {
+        FILE *in = std::fopen(PATH, "rb");
+        if (in == nullptr) return ESP_OK;   // nothing to drop
+
+        char line[outbox::MAX_LINE];
+        if (std::fgets(line, sizeof(line), in) == nullptr)
+        {
+            std::fclose(in);
+            std::remove(PATH);
+            return ESP_OK;
+        }
+
+        char *nl = std::strchr(line, '\n');
+        if (nl != nullptr) *nl = '\0';
+
+        if (expected != nullptr && std::strcmp(line, expected) != 0)
+        {
+            // append() deleted the sent line while it was in flight. The
+            // first line now was never sent: keep it.
+            std::fclose(in);
+            ESP_LOGW(TAG, "the sent line was already deleted to make room; keeping the next one");
+            return ESP_OK;
+        }
+
+        FILE *out = std::fopen(TMP_PATH, "wb");
+        if (out == nullptr) { std::fclose(in); return ESP_FAIL; }
+
+        int c;
+        while ((c = std::fgetc(in)) != EOF) {
+            std::fputc(c, out);
+        }
+
+        std::fclose(in);
+        std::fflush(out);
+        std::fclose(out);
+        std::remove(PATH);
+
+        if (std::rename(TMP_PATH, PATH) != 0) return ESP_FAIL;
+
+        if (expected == nullptr)
+        {
+            ++evicted_since_boot;
+            ESP_LOGE(TAG, "queue is full: deleted the oldest unsent line to make room (%u since boot): %s", static_cast<unsigned>(evicted_since_boot), line);
+        }
+
+        return ESP_OK;
+    }
+
     esp_err_t append_impl(const char *line, size_t len)
     {
-        if (file_size() + len + 1 > outbox::MAX_BYTES)
+        // Full: delete the oldest lines until this one fits (see outbox.h).
+        // One is normally enough, as sale lines are about the same length.
+        size_t size = file_size();
+        while (size > 0 && size + len + 1 > outbox::MAX_BYTES)
         {
-            ESP_LOGE(TAG, "queue is full (%u bytes); refusing the line", static_cast<unsigned>(file_size()));
-            return ESP_ERR_NO_MEM;
+            if (drop_first_impl(nullptr) != ESP_OK)
+            {
+                ESP_LOGE(TAG, "queue is full and the oldest line could not be deleted");
+                return ESP_FAIL;
+            }
+            const size_t after = file_size();
+            if (after >= size) return ESP_FAIL;   // no progress: do not loop
+            size = after;
         }
 
         FILE *f = std::fopen(PATH, "ab");
@@ -245,35 +315,6 @@ namespace
         std::fclose(f);
         buf[0] = '\0';
         return false;
-    }
-
-    esp_err_t drop_first_impl()
-    {
-        FILE *in = std::fopen(PATH, "rb");
-        if (in == nullptr) return ESP_OK;   // nothing to drop
-
-        char line[outbox::MAX_LINE];
-        if (std::fgets(line, sizeof(line), in) == nullptr)
-        {
-            std::fclose(in);
-            std::remove(PATH);
-            return ESP_OK;
-        }
-
-        FILE *out = std::fopen(TMP_PATH, "wb");
-        if (out == nullptr) { std::fclose(in); return ESP_FAIL; }
-
-        int c;
-        while ((c = std::fgetc(in)) != EOF) {
-            std::fputc(c, out);
-        }
-
-        std::fclose(in);
-        std::fflush(out);
-        std::fclose(out);
-        std::remove(PATH);
-
-        return std::rename(TMP_PATH, PATH) == 0 ? ESP_OK : ESP_FAIL;
     }
 
     size_t pending_impl()
@@ -400,14 +441,6 @@ namespace outbox
         return result;
     }
 
-    bool has_room()
-    {
-        if (!lock()) return false;
-        const bool room = file_size() + MAX_LINE <= MAX_BYTES;
-        unlock();
-        return room;
-    }
-
     bool peek(char *buf, size_t buf_len)
     {
         if (buf == nullptr || buf_len == 0) return false;
@@ -421,10 +454,11 @@ namespace outbox
         return result;
     }
 
-    esp_err_t drop_first()
+    esp_err_t drop_first(const char *sent)
     {
+        if (sent == nullptr) return ESP_ERR_INVALID_ARG;
         if (!lock()) return ESP_ERR_INVALID_STATE;
-        const esp_err_t result = drop_first_impl();
+        const esp_err_t result = drop_first_impl(sent);
         unlock();
         return result;
     }

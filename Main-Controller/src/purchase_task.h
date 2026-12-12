@@ -7,7 +7,7 @@
  * Everything decidable lives in vmaas-coin and vmaas-purchase, which are
  * hardware-free and host-tested. This file is the wiring: it moves values
  * between them and the peripherals, and it owns the ordering rule that a
- * sale has room in the outbox before it starts.
+ * vend counts as recorded only once its sale line is in the outbox.
  */
 #include <cstdint>
 
