@@ -435,23 +435,51 @@ export async function respondToInviteService(
   }
 }
 
-/** Whether `userId` is the tenant's only owner. A tenant must keep at least one,
- *  because billing belongs to the owner role and nothing else can manage it. */
-async function isLastOwner(tenantId: string, userId: string) {
-  const ownerRole = await prisma.role.findFirst({ where: { name: DEFAULT_TENANT_ROLES.OWNER, tenantId } });
-  if (!ownerRole) return false;
+/**
+ * Runs `write` unless `userId` is the tenant's only owner, and says whether it
+ * ran. A tenant must keep at least one owner, because billing belongs to the
+ * owner role and nothing else can manage it.
+ *
+ * The check and the write share one transaction that first locks the owner
+ * role row, so every change that can take an owner away runs one at a time per
+ * tenant. Without the lock, two owners demoting or removing each other at the
+ * same moment would each still count the other, and both would go through.
+ * Under Postgres's default READ COMMITTED, the count after the lock sees what
+ * the transaction that held it committed.
+ */
+async function unlessLastOwner(
+  tenantId: string,
+  userId: string,
+  write: (tx: Prisma.TransactionClient) => Promise<unknown>,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const ownerRole = await tx.role.findFirst({
+      where: { name: DEFAULT_TENANT_ROLES.OWNER, tenantId },
+      select: { id: true },
+    });
 
-  const isOwner = await prisma.userRole.findUnique({
-    where: { userId_roleId_tenantId: { userId, roleId: ownerRole.id, tenantId } },
+    if (ownerRole) {
+      await tx.$queryRaw`SELECT "id" FROM "rbac"."roles" WHERE "id" = ${ownerRole.id}::uuid FOR UPDATE`;
+
+      const isOwner = await tx.userRole.findUnique({
+        where: { userId_roleId_tenantId: { userId, roleId: ownerRole.id, tenantId } },
+      });
+      if (isOwner) {
+        const ownerCount = await tx.userRole.count({ where: { tenantId, roleId: ownerRole.id } });
+        if (ownerCount <= 1) return false;
+      }
+    }
+
+    await write(tx);
+    return true;
   });
-  if (!isOwner) return false;
-
-  const ownerCount = await prisma.userRole.count({ where: { tenantId, roleId: ownerRole.id } });
-  return ownerCount <= 1;
 }
 
 export async function removeMemberService(tenantId: string, userId: string) {
-  if (await isLastOwner(tenantId, userId)) {
+  const removed = await unlessLastOwner(tenantId, userId, (tx) =>
+    tx.userRole.deleteMany({ where: { userId, tenantId } }),
+  );
+  if (!removed) {
     return {
       ok: false as const,
       error: "The last owner cannot be removed. Make another member an owner first.",
@@ -459,7 +487,6 @@ export async function removeMemberService(tenantId: string, userId: string) {
     };
   }
 
-  await prisma.userRole.deleteMany({ where: { userId, tenantId } });
   return { ok: true as const };
 }
 
@@ -467,15 +494,22 @@ export async function updateMemberRoleService(tenantId: string, userId: string, 
   const role = await prisma.role.findFirst({ where: { name: roleName, tenantId } });
   if (!role) return { ok: false as const, error: `Unknown role: ${roleName}`, status: 400 };
 
-  if (role.name !== DEFAULT_TENANT_ROLES.OWNER && (await isLastOwner(tenantId, userId))) {
+  const update = (tx: Prisma.TransactionClient) =>
+    tx.userRole.updateMany({ where: { userId, tenantId }, data: { roleId: role.id } });
+
+  // Making someone an owner never leaves the tenant without one.
+  if (role.name === DEFAULT_TENANT_ROLES.OWNER) {
+    await update(prisma);
+    return { ok: true as const };
+  }
+
+  if (!(await unlessLastOwner(tenantId, userId, update))) {
     return {
       ok: false as const,
       error: "The last owner's role cannot be changed. Make another member an owner first.",
       status: 409,
     };
   }
-
-  await prisma.userRole.updateMany({ where: { userId, tenantId }, data: { roleId: role.id } });
 
   return { ok: true as const };
 }

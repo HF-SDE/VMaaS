@@ -9,6 +9,7 @@ const {
   userRoleUpdateMany,
   userRoleDeleteMany,
   inviteCount,
+  queryRaw,
 } = vi.hoisted(() => ({
   roleFindFirst: vi.fn(),
   roleUpdate: vi.fn(),
@@ -18,10 +19,11 @@ const {
   userRoleUpdateMany: vi.fn(),
   userRoleDeleteMany: vi.fn(),
   inviteCount: vi.fn(),
+  queryRaw: vi.fn(),
 }));
 
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const prisma = {
     role: { findFirst: roleFindFirst, update: roleUpdate, delete: roleDelete },
     userRole: {
       findUnique: userRoleFindUnique,
@@ -30,8 +32,12 @@ vi.mock("@/lib/prisma", () => ({
       deleteMany: userRoleDeleteMany,
     },
     tenantInvite: { count: inviteCount },
-  },
-}));
+    $queryRaw: queryRaw,
+    // The transaction client is the same mock, so a test sees every call.
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+  };
+  return { prisma };
+});
 
 vi.mock("@/lib/emails", () => ({ sendInvitationEmail: vi.fn(), invitationUrl: vi.fn() }));
 
@@ -104,6 +110,40 @@ describe("updateMemberRoleService", () => {
 
     expect(result).toMatchObject({ ok: false, status: 400 });
     expect(userRoleUpdateMany).not.toHaveBeenCalled();
+  });
+});
+
+// Two owners demoting or removing each other at once must not both get through,
+// so the owner role row is locked before the owners are counted.
+describe("last-owner lock", () => {
+  it("locks the owner role before counting owners", async () => {
+    ownerAmong(1);
+
+    await removeMemberService(TENANT, USER);
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw.mock.calls[0]?.slice(1)).toEqual([ROLES.owner.id]);
+    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(userRoleCount.mock.invocationCallOrder[0]!);
+  });
+
+  it("takes the lock for a role change too", async () => {
+    ownerAmong(1);
+
+    await updateMemberRoleService(TENANT, USER, "admin");
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw.mock.invocationCallOrder[0]).toBeLessThan(userRoleUpdateMany.mock.invocationCallOrder[0]!);
+  });
+
+  it("needs no lock to make someone an owner", async () => {
+    const result = await updateMemberRoleService(TENANT, USER, "owner");
+
+    expect(result.ok).toBe(true);
+    expect(queryRaw).not.toHaveBeenCalled();
+    expect(userRoleUpdateMany).toHaveBeenCalledWith({
+      where: { userId: USER, tenantId: TENANT },
+      data: { roleId: ROLES.owner.id },
+    });
   });
 });
 
