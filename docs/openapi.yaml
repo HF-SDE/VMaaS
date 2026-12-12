@@ -269,6 +269,83 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example: { error: Owner role is not seeded }
 
+  /tenants/settings:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      tags: [Tenants]
+      summary: Organisationens indstillinger
+      description: |
+        **Auth · Tenant · Subscription · `tenant:view`.** `tenant:view` har alle standardroller
+        (`owner`, `admin`, `operator`, `viewer`).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantSettings" }
+              example: { queueFullPolicy: keep_selling }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/SubscriptionRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Tenanten findes ikke
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: Organization not found }
+        "500": { $ref: "#/components/responses/ServerError" }
+    patch:
+      tags: [Tenants]
+      summary: Gem organisationens indstillinger
+      description: |
+        **Auth · Tenant · Subscription · `tenant:manage`.** Af standardrollerne har kun `owner`
+        `tenant:manage`. Ændres `queueFullPolicy`, publiceres alle maskiner, der følger tenantens værdi
+        (ingen egen værdi og ingen på deres site), og `publish` har ét resultat pr. maskine. Maskiner og
+        sites med egen værdi røres ikke. `publish` er tom, hvis værdien ikke ændrede sig.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [queueFullPolicy]
+              properties:
+                queueFullPolicy:
+                  allOf:
+                    - $ref: "#/components/schemas/QueueFullPolicy"
+                  description: Aldrig `null` – tenanten er det niveau, alt andet arver fra
+            example: { queueFullPolicy: stop_selling }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/TenantSettings"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        description: Ét resultat pr. maskine, der blev publiceret; tom, hvis værdien ikke ændrede sig.
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
+              example:
+                queueFullPolicy: stop_selling
+                publish:
+                  - { machineId: 3f0c2a9e-6a7b-4d1e-9c2f-1b2a3c4d5e6f, machineName: Lobby, status: sent, commandId: cfg-8d1f6c2e-0b9a-4e3d-8f7a-2c1b0a9d8e7f }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/SubscriptionRequired" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Tenanten findes ikke
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { error: Organization not found }
+        "500": { $ref: "#/components/responses/ServerError" }
+
   /tenants/members:
     get:
       tags: [Tenants]
@@ -657,8 +734,9 @@ paths:
         **Auth · SuperAdmin.** Publicerer maskinens nuværende slots, priser og ledningsføring som næste
         konfigurationsversion og sender maskinen en `apply_configuration`-kommando, hvis den har både tenant
         og site (ellers er `commandId` `null`). Med `fromVersion` er det en rollback: den versions gemte
-        payload skrives som næste version, med det nuværende lager. Tjekkene bag `422` laves kun uden
-        `fromVersion`.
+        `prices` og `wiring` skrives som næste version, med det nuværende lager og de nuværende `settings`.
+        Andre nøgler i den gamle version (fx et gammelt `cash: {}`) tages ikke med. Tjekkene bag `422`
+        laves kun uden `fromVersion`.
       parameters:
         - $ref: "#/components/parameters/Id"
       requestBody:
@@ -910,7 +988,11 @@ paths:
     patch:
       tags: [Machines]
       summary: Opdatér maskine
-      description: "**Auth · Tenant · Subscription · `machine:write`.** Mindst ét felt."
+      description: |
+        **Auth · Tenant · Subscription · `machine:write`.** Mindst ét felt; `queueFullPolicy` alene er nok.
+        `publish` er tom, medmindre requesten ændrede maskinens `queueFullPolicy` eller flyttede den til et
+        andet site (hvis værdi kan være en anden); så publiceres maskinen, og `publish` har dens resultat. At
+        sende de værdier, der allerede er gemt, er ikke en ændring.
       requestBody:
         required: true
         content:
@@ -921,12 +1003,25 @@ paths:
               properties:
                 name: { type: string, minLength: 1, description: Trimmes }
                 siteId: { type: string, format: uuid, description: Kan ikke være null }
+                queueFullPolicy:
+                  allOf:
+                    - $ref: "#/components/schemas/QueueFullPolicy"
+                  nullable: true
+                  description: "`null` rydder maskinens egen værdi, så den arver igen"
       responses:
         "200":
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/MachineDetail" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/MachineDetail"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        description: Maskinens resultat, hvis den blev publiceret; ellers tom.
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
         "400": { description: "Valideringsfejl, eller `The selected site does not exist`", content: { application/json: { schema: { $ref: "#/components/schemas/ValidationError" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1225,7 +1320,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Site" }
+                items: { $ref: "#/components/schemas/SiteListItem" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1248,7 +1343,7 @@ paths:
           description: Oprettet
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Site" }
+              schema: { $ref: "#/components/schemas/SiteListItem" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1281,7 +1376,7 @@ paths:
                     properties:
                       data:
                         type: array
-                        items: { $ref: "#/components/schemas/Site" }
+                        items: { $ref: "#/components/schemas/SiteListItem" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1337,6 +1432,9 @@ paths:
       description: |
         **Auth · Tenant · Subscription · `site:write`.** Samme felter som `POST`, alle valgfri, mindst
         ét påkrævet. Et udeladt felt betyder "rør ikke", mens `""` eller `null` **rydder** feltet.
+        `{ "queueFullPolicy": null }` alene er en gyldig body (sitet arver igen). Ændres sitets
+        `queueFullPolicy`, publiceres sitets maskiner uden egen værdi, og `publish` har ét resultat pr.
+        maskine. Ellers er `publish` tom – også når bodyen sender den værdi, der allerede er gemt.
       requestBody:
         required: true
         content:
@@ -1351,7 +1449,15 @@ paths:
           description: OK
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SiteDetail" }
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SiteDetail"
+                  - type: object
+                    properties:
+                      publish:
+                        type: array
+                        description: Ét resultat pr. maskine, der blev publiceret; tom, hvis værdien ikke ændrede sig.
+                        items: { $ref: "#/components/schemas/PricePublishOutcome" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402": { $ref: "#/components/responses/SubscriptionRequired" }
@@ -1906,7 +2012,7 @@ paths:
                 type: object
                 properties:
                   version: { type: integer }
-                  payload: { type: object }
+                  payload: { $ref: "#/components/schemas/ConfigurationPayload" }
         "401": { $ref: "#/components/responses/ClientCertRequired" }
         "404":
           description: Ingen konfiguration
@@ -2410,12 +2516,25 @@ components:
         pageSize: { type: integer }
         pageCount: { type: integer }
         totalCount: { type: integer }
+    QueueFullPolicy:
+      type: string
+      enum: [keep_selling, stop_selling]
+      description: |
+        Hvad maskinen gør, når dens kø af usendte salg er fuld. `keep_selling` (default): sælg videre og
+        slet det ældste usendte salg. `stop_selling`: afvis nye salg, indtil køen er sendt; en kunde, der
+        allerede har indsat penge, får stadig varen. Nærmeste niveau med en værdi vinder: maskine, så site,
+        så tenant.
+    TenantSettings:
+      type: object
+      properties:
+        queueFullPolicy: { $ref: "#/components/schemas/QueueFullPolicy" }
     Tenant:
       type: object
       properties:
         id: { type: string }
         name: { type: string }
         createdAt: { type: string, format: date-time }
+        queueFullPolicy: { $ref: "#/components/schemas/QueueFullPolicy" }
     User:
       type: object
       properties:
@@ -2509,6 +2628,11 @@ components:
         disabledAt: { type: string, format: date-time, nullable: true }
         disabledReason: { type: string, nullable: true }
         stepsPerVend: { type: integer, description: Default 6400 }
+        queueFullPolicy:
+          allOf:
+            - $ref: "#/components/schemas/QueueFullPolicy"
+          nullable: true
+          description: Maskinens egen værdi; `null` = arv sitets (ellers tenantens)
         siteId: { type: string, format: uuid, nullable: true }
     MachineListItem:
       allOf:
@@ -2527,6 +2651,10 @@ components:
         - type: object
           properties:
             canDelete: { type: boolean, description: Ingen slots og ingen salg }
+            inheritedQueueFullPolicy:
+              allOf:
+                - $ref: "#/components/schemas/QueueFullPolicy"
+              description: Den værdi, maskinen følger uden sin egen – sitets, ellers tenantens
             kpi:
               type: object
               properties:
@@ -2625,8 +2753,22 @@ components:
         contactName: { type: string, nullable: true }
         contactPhone: { type: string, nullable: true }
         contactEmail: { type: string, nullable: true }
+        queueFullPolicy:
+          allOf:
+            - $ref: "#/components/schemas/QueueFullPolicy"
+          nullable: true
+          description: Sitets egen værdi; `null` = arv tenantens
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    SiteListItem:
+      allOf:
+        - $ref: "#/components/schemas/Site"
+        - type: object
+          properties:
+            inheritedQueueFullPolicy:
+              allOf:
+                - $ref: "#/components/schemas/QueueFullPolicy"
+              description: Den værdi, sitet følger uden sin egen – tenantens
     SiteInput:
       type: object
       properties:
@@ -2640,9 +2782,14 @@ components:
         contactEmail: { type: string, format: email }
         latitude: { type: number, minimum: -90, maximum: 90, nullable: true }
         longitude: { type: number, minimum: -180, maximum: 180, nullable: true }
+        queueFullPolicy:
+          allOf:
+            - $ref: "#/components/schemas/QueueFullPolicy"
+          nullable: true
+          description: Udeladt eller `null` = arv tenantens
     SiteDetail:
       allOf:
-        - $ref: "#/components/schemas/Site"
+        - $ref: "#/components/schemas/SiteListItem"
         - type: object
           properties:
             machineCount: { type: integer }
@@ -2674,11 +2821,74 @@ components:
                 name: { type: string }
     PricePublishOutcome:
       type: object
+      description: |
+        Resultatet af at publicere én maskines priser, lager og indstillinger. `sent`: ny version, og
+        maskinen er online; `offline`: ny version, maskinen henter den, når den kommer online;
+        `unchanged`: intet at publicere; `not_published`: maskinen har ingen publiceret version endnu.
       properties:
         machineId: { type: string, format: uuid }
         machineName: { type: string }
         status: { type: string, enum: [sent, offline, unchanged, not_published] }
         commandId: { type: string, nullable: true }
+    ConfigurationPayload:
+      type: object
+      description: |
+        Det, maskinen henter. Alt i payloaden ejes af backenden; maskinen fletter den ind blok for blok,
+        og en ikke-tom blok på øverste niveau erstatter den gemte helt. Payloaden har **ingen `cash`-blok**:
+        maskinens møntkalibrering ligger på maskinen i dens egen fil (`cash.json`) og er ikke en del af
+        payloaden. Versioner gemt før blokken blev fjernet, kan stadig indeholde `cash: {}`; maskinen
+        ignorerer den, og en ny version tager den ikke med.
+      properties:
+        prices:
+          type: array
+          description: Slots uden pris er udeladt (ikke til salg)
+          items:
+            type: object
+            properties:
+              slot: { type: integer }
+              priceMinor: { type: integer, description: "Mindste enhed (øre for DKK)" }
+        wiring:
+          type: object
+          properties:
+            version: { type: integer, enum: [2] }
+            motor:
+              type: object
+              properties:
+                stepsPerVend: { type: integer }
+            slots:
+              type: array
+              items:
+                type: object
+                properties:
+                  slot: { type: integer }
+                  pins: { type: array, items: { type: integer } }
+        stock:
+          type: object
+          properties:
+            acks:
+              type: array
+              items:
+                type: object
+                properties:
+                  ledger: { type: string }
+                  asOfSequence: { type: integer }
+            slots:
+              type: array
+              items:
+                type: object
+                properties:
+                  slot: { type: integer }
+                  quantity: { type: integer }
+                  countedAt: { type: string, format: date-time, nullable: true }
+        settings:
+          type: object
+          description: |
+            Maskinens generelle indstillinger, som backenden ejer. Hvert felt er den effektive værdi for
+            maskinen (maskine, ellers site, ellers tenant), og alle felter er altid med. Blokken erstattes
+            helt ved hver publicering, også ved en rollback. Versioner publiceret før blokken fandtes, har
+            den ikke.
+          properties:
+            queueFullPolicy: { $ref: "#/components/schemas/QueueFullPolicy" }
     LowStockSlot:
       type: object
       properties:

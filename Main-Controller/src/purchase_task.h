@@ -6,8 +6,8 @@
  *
  * Everything decidable lives in vmaas-coin and vmaas-purchase, which are
  * hardware-free and host-tested. This file is the wiring: it moves values
- * between them and the peripherals, and it owns the ordering rule that the
- * outbox line is durable before RUN is sent.
+ * between them and the peripherals, and it owns the ordering rule that a
+ * vend counts as recorded only once its sale line is in the outbox.
  */
 #include <cstdint>
 
@@ -28,16 +28,18 @@ namespace purchase_task
      * @brief Swap in a freshly fetched price table.
      *
      * Called from config_sync's task rather than the main loop, which is why
-     * the swap is guarded: on_slot_confirmed() reads a price on the main task
-     * and a settled sale copies the currency out of the same struct. @p fresh
-     * is copied, so the caller keeps ownership of it.
+     * the swap is guarded: on_slot_confirmed() reads a price and the
+     * queue-full policy on the main task, and a settled sale copies the
+     * currency out of the same struct. @p fresh is copied, so the caller
+     * keeps ownership of it.
      *
-     * Only prices and the currency go live. The cash calibration that arrives
-     * in the same payload - coin pulse values, payment timeout, inhibit - was
-     * copied into the CoinAcceptor and Purchase state machines when begin()
-     * constructed them, so a change to it takes effect at the next reboot and
-     * not before. Anywhere an operator is told the configuration was applied
-     * has to say so.
+     * Only the backend's part goes live: the prices and the queue-full
+     * policy (prices::apply_backend()). The currency in @p fresh is ignored
+     * and the live one kept. The currency and the coin calibration are the
+     * machine's own, read from /storage/cash.json once, at boot (see
+     * prices.h); the calibration was copied into the CoinAcceptor and
+     * Purchase state machines when begin() constructed them, so a new
+     * cash.json takes effect at the next reboot and not before.
      */
     void set_prices(const prices::Table &fresh);
 

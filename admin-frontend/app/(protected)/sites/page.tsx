@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import Loader from "@/components/loader/loader"
 import { RoleGate } from "@/components/role-gate"
 import { requirePermission } from "@/lib/dal"
+import { getTenantSettings } from "@/lib/data/tenant-settings"
 import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 import { NewSiteDialog } from "./new-site-dialog"
 import { fetchData } from "@/lib/data/data-fetch"
@@ -49,6 +50,20 @@ async function SitesTableLoader({
   return <SitesDataTable initialData={initialData ?? undefined} />
 }
 
+/**
+ * The create dialog, with the organization's queue-full policy for its
+ * "Use organization setting (…)" option. A failed read leaves that option
+ * without the value rather than taking the button away: the site can still be
+ * created, and the backend resolves the value whatever the form showed.
+ */
+async function NewSite() {
+  const [, settings] = await getTenantSettings()
+
+  return (
+    <NewSiteDialog organizationPolicy={settings?.queueFullPolicy ?? null} />
+  )
+}
+
 export default async function SitesPage({
   searchParams,
 }: {
@@ -66,7 +81,7 @@ export default async function SitesPage({
         {/* Hiding one button must not redirect the whole page away. */}
         <Suspense>
           <RoleGate perms={[PERMISSIONS.SITE_WRITE]} performRedirect={false}>
-            <NewSiteDialog />
+            <NewSite />
           </RoleGate>
         </Suspense>
       </div>

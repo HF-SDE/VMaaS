@@ -10,17 +10,38 @@ import { type Result, err, ok } from "@vmaas/shared/lib/error-handling";
 
 import {
   type ConfigurationPayload,
+  type MachineSettings,
   type StockBlock,
   buildConfigurationPayload,
   buildPrices,
+  buildSettings,
   buildStock,
   comparePayloads,
   findUnwiredSlots,
+  storedLayout,
   toPayloadSlots,
 } from "./configuration-payload";
 
 /** How long a machine has to apply a configuration before the command lapses. */
 const COMMAND_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Selected beside every machine a payload is published for: the machine's own
+ * queue-full policy and the two levels it inherits from, which is all the
+ * `settings` block needs.
+ */
+const POLICY_SELECT = {
+  queueFullPolicy: true,
+  site: { select: { queueFullPolicy: true } },
+  tenant: { select: { queueFullPolicy: true } },
+} as const;
+
+type PolicyRow = Prisma.MachineGetPayload<{ select: typeof POLICY_SELECT }>;
+
+/** The `settings` block from a row selected with POLICY_SELECT. */
+function settingsFor(machine: PolicyRow): MachineSettings {
+  return buildSettings(machine, machine.site, machine.tenant);
+}
 
 export type PublishError = {
   reason: "MACHINE_NOT_FOUND" | "NO_SLOTS" | "SLOTS_NOT_WIRED" | "VERSION_NOT_FOUND" | "UNKNOWN_ERROR";
@@ -121,6 +142,7 @@ async function publish(machineId: string, userId: string | null, fromVersion: nu
         tenantId: true,
         siteId: true,
         stepsPerVend: true,
+        ...POLICY_SELECT,
         slots: {
           orderBy: { slotNumber: "asc" },
           select: {
@@ -156,12 +178,13 @@ async function publish(machineId: string, userId: string | null, fromVersion: nu
 
     const { tenantId, siteId } = machine;
     const commandId = tenantId !== null && siteId !== null ? `cfg-${randomUUID()}` : null;
+    const settings = settingsFor(machine);
 
     const version = await prisma.$transaction(async (tx) => {
       let payload: unknown;
 
       if (fromVersion === undefined) {
-        payload = buildConfigurationPayload(slots, {}, { stepsPerVend: machine.stepsPerVend });
+        payload = buildConfigurationPayload(slots, { stepsPerVend: machine.stepsPerVend });
       } else {
         const previous = await tx.machineConfiguration.findFirst({
           where: { machineId, version: fromVersion },
@@ -171,10 +194,15 @@ async function publish(machineId: string, userId: string | null, fromVersion: nu
         if (!previous) {
           throw new VersionNotFoundError(`This machine has no version ${fromVersion}.`);
         }
-        payload = previous.payload;
+        // Only the old prices and wiring: an old version's other keys
+        // (a `cash: {}` from before the payload dropped it) stay behind.
+        payload = storedLayout(previous.payload);
       }
 
-      payload = { ...(payload as object), stock: await readStock(tx, machineId) };
+      // Stock and settings are always the present ones, rollback or not: a
+      // rollback restores a reviewed wiring and its prices, not an old stock
+      // count or a setting the owner has since changed.
+      payload = { ...(payload as object), settings, stock: await readStock(tx, machineId) };
 
       const latest = await tx.machineConfiguration.findFirst({
         where: { machineId },
@@ -233,17 +261,19 @@ export type ConfigurationListResult = {
 };
 
 /**
- * Publishes a machine's current prices and stock as the next version, for the
- * customer's own edits (slot price, product or quantity, product price,
- * confirmed count).
+ * Publishes a machine's current prices, stock and settings as the next
+ * version, for the customer's own edits (slot price, product or quantity,
+ * product price, confirmed count, the queue-full policy of the machine, its
+ * site or the organization, or moving the machine to another site).
  *
- * Only `prices` and `stock` come from the live slots. Everything else,
- * `wiring` above all, is copied from the last published version, so a
- * customer can change what a slot costs and holds but never which pins it
- * drives: a wiring change still needs publishConfigurationService() and its
- * review step. A machine that was never published has no reviewed wiring to
- * build on and is left alone (its first version comes at activation);
- * unchanged prices and stock write nothing.
+ * Only `prices` and `stock` come from the live slots, and `settings` from
+ * the live machine, site and tenant. Everything else, `wiring` above all, is copied from the last
+ * published version, so a customer can change what a slot costs and holds
+ * but never which pins it drives: a wiring change still needs
+ * publishConfigurationService() and its review step. A machine that was never
+ * published has no reviewed wiring to build on and is left alone (its first
+ * version comes at activation, with the policy of that moment); unchanged
+ * prices, stock and settings write nothing.
  *
  * The outcome says whether the machine will follow now (`sent`, online) or
  * when it next connects (`offline`), so the admin can tell the user.
@@ -261,6 +291,7 @@ export async function publishSlotStateService(
         status: true,
         tenantId: true,
         siteId: true,
+        ...POLICY_SELECT,
         slots: {
           orderBy: { slotNumber: "asc" },
           select: { slotNumber: true, price: true, product: { select: { price: true } }, pins: { select: { number: true } } },
@@ -280,6 +311,7 @@ export async function publishSlotStateService(
     });
 
     const prices = buildPrices(toPayloadSlots(machine.slots));
+    const settings = settingsFor(machine);
     const { tenantId, siteId } = machine;
     const commandId = tenantId !== null && siteId !== null ? `cfg-${randomUUID()}` : null;
 
@@ -292,10 +324,19 @@ export async function publishSlotStateService(
 
       if (!latest) return { published: false as const, reason: "NO_PUBLISHED_VERSION" as const };
 
-      const base = (latest.payload ?? {}) as ConfigurationPayload;
-      const payload: ConfigurationPayload = { ...base, prices, stock: await readStock(tx, machineId) };
-      const changed = comparePayloads(payload, base);
-      if (!changed.prices && !changed.stock) return { published: false as const, reason: "UNCHANGED" as const };
+      // The published wiring, and nothing else of the old version: prices,
+      // stock and settings are the live ones, and a `cash: {}` stored before
+      // the payload dropped it is not carried forward.
+      const payload: ConfigurationPayload = {
+        ...storedLayout(latest.payload),
+        prices,
+        settings,
+        stock: await readStock(tx, machineId),
+      };
+      const changed = comparePayloads(payload, latest.payload);
+      if (!changed.prices && !changed.stock && !changed.settings) {
+        return { published: false as const, reason: "UNCHANGED" as const };
+      }
 
       const next = latest.version + 1;
       await tx.machineConfiguration.create({
@@ -329,20 +370,39 @@ export async function publishSlotStateService(
     if (!outcome.published) return ok(report(outcome.reason === "UNCHANGED" ? "unchanged" : "not_published"));
     return ok(report(machine.status === "online" && commandId ? "sent" : "offline", commandId));
   } catch (error) {
-    Sentry.captureException(error, { tags: { service: "configuration", action: "publishing prices and stock" } });
+    Sentry.captureException(error, {
+      tags: { service: "configuration", action: "publishing prices, stock and settings" },
+    });
 
     return err({
       reason: "UNKNOWN_ERROR",
-      message: error instanceof Error ? error.message : "Unknown error while publishing prices and stock.",
+      message: error instanceof Error ? error.message : "Unknown error while publishing prices, stock and settings.",
     });
   }
 }
 
 /**
+ * publishSlotStateService() for each machine in turn. One machine failing does
+ * not stop the others: a failure is logged and left out of the returned
+ * outcomes.
+ */
+export async function publishSlotStateForMachinesService(
+  machineIds: string[],
+  userId: string | null,
+): Promise<PricePublishOutcome[]> {
+  const outcomes: PricePublishOutcome[] = [];
+  for (const id of machineIds) {
+    const [error, outcome] = await publishSlotStateService(id, userId);
+    if (error) console.warn(`configuration: machine ${id} not published: ${error.reason}: ${error.message}`);
+    else outcomes.push(outcome);
+  }
+  return outcomes;
+}
+
+/**
  * A product's price changed: republish the prices (and stock) of every machine in the
  * tenant where a slot sells that product without a price of its own (a slot
- * with its own price is not affected). One machine failing does not stop the
- * others: a failure is logged and left out of the returned outcomes.
+ * with its own price is not affected).
  */
 export async function publishSlotStateForProductService(
   tenantId: string,
@@ -354,13 +414,68 @@ export async function publishSlotStateForProductService(
     select: { id: true },
   });
 
-  const outcomes: PricePublishOutcome[] = [];
-  for (const { id } of machines) {
-    const [error, outcome] = await publishSlotStateService(id, userId);
-    if (error) console.warn(`configuration: prices for machine ${id} not published: ${error.reason}: ${error.message}`);
-    else outcomes.push(outcome);
+  return publishSlotStateForMachinesService(
+    machines.map((machine) => machine.id),
+    userId,
+  );
+}
+
+/**
+ * The site's queue-full policy changed: republish every machine at the site
+ * that has no policy of its own (one that has keeps it). A failed lookup is
+ * logged and answers no outcomes, like a failed publish: the site is saved
+ * either way, and the machines follow with the next publish that reaches them.
+ */
+export async function publishSlotStateForSiteService(
+  tenantId: string,
+  siteId: string,
+  userId: string | null,
+): Promise<PricePublishOutcome[]> {
+  try {
+    const machines = await prisma.machine.findMany({
+      where: { tenantId, siteId, queueFullPolicy: null },
+      select: { id: true },
+    });
+
+    return await publishSlotStateForMachinesService(
+      machines.map((machine) => machine.id),
+      userId,
+    );
+  } catch (error) {
+    Sentry.captureException(error, { tags: { service: "configuration", action: "republishing a site's machines" } });
+    console.warn(`configuration: machines of site ${siteId} not republished`, error);
+    return [];
   }
-  return outcomes;
+}
+
+/**
+ * The organization's queue-full policy changed: republish every machine that
+ * follows it, i.e. has no policy of its own and stands at a site with none. A
+ * failed lookup is logged and answers no outcomes, as for a site.
+ */
+export async function publishSlotStateForTenantService(
+  tenantId: string,
+  userId: string | null,
+): Promise<PricePublishOutcome[]> {
+  try {
+    const machines = await prisma.machine.findMany({
+      where: {
+        tenantId,
+        queueFullPolicy: null,
+        OR: [{ siteId: null }, { site: { is: { queueFullPolicy: null } } }],
+      },
+      select: { id: true },
+    });
+
+    return await publishSlotStateForMachinesService(
+      machines.map((machine) => machine.id),
+      userId,
+    );
+  } catch (error) {
+    Sentry.captureException(error, { tags: { service: "configuration", action: "republishing a tenant's machines" } });
+    console.warn(`configuration: machines of tenant ${tenantId} not republished`, error);
+    return [];
+  }
 }
 
 /**
@@ -411,11 +526,12 @@ export async function listConfigurationsService(
       select: { payload: true },
     });
 
-    // Stock is left out of drift: a quantity edit publishes on its own, so
-    // there is never stock waiting for a superadmin to publish.
+    // Stock and settings are left out of drift: a quantity edit and a
+    // settings change each publish on their own, so neither is ever waiting
+    // for a superadmin to publish.
     const compared = latest
       ? comparePayloads(
-          buildConfigurationPayload(toPayloadSlots(machine.slots), {}, { stepsPerVend: machine.stepsPerVend }),
+          buildConfigurationPayload(toPayloadSlots(machine.slots), { stepsPerVend: machine.stepsPerVend }),
           latest.payload,
         )
       : null;

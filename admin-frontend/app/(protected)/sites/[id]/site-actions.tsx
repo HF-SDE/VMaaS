@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
+import type { QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy"
+
 import { EditSiteForm, type SiteFormValues } from "../form"
 import { siteWriteErrorMessage } from "../messages"
 import { DeleteSiteDialog } from "./delete-site-dialog"
@@ -25,6 +27,9 @@ type SiteActionsProps = {
   /** The site's text columns with null flattened to "", plus its coordinates
    *  as numbers — the edit stepper seeds both its fields and its map from it. */
   defaultValues: SiteFormValues
+  /** The organization's queue-full policy, which the site follows while its
+   *  own is `null`. */
+  inheritedPolicy: QueueFullPolicy
   /** False while machines still stand at the site. */
   canDelete: boolean
 }
@@ -42,6 +47,7 @@ export function SiteActions({
   id,
   name,
   defaultValues,
+  inheritedPolicy,
   canDelete,
 }: SiteActionsProps) {
   const router = useRouter()
@@ -78,7 +84,7 @@ export function SiteActions({
       )}
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        {/* Wider than the delete dialog: the stepper carries a four-tab strip,
+        {/* Wider than the delete dialog: the stepper carries a five-tab strip,
             a three-column address row and a map. */}
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
@@ -94,6 +100,7 @@ export function SiteActions({
             <EditSiteForm
               id={id}
               defaultValues={defaultValues}
+              inheritedPolicy={inheritedPolicy}
               onSaved={() => setEditOpen(false)}
               onCancel={() => setEditOpen(false)}
             />

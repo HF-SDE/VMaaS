@@ -36,6 +36,7 @@ import {
   ShieldCog,
   Wrench,
   LayoutGrid,
+  Settings,
 } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
@@ -137,6 +138,14 @@ const data: AppSidebarProps = {
           icon: <ShieldCog />,
         },
       ],
+    },
+    // Its own entry rather than part of Access: these are the organization's
+    // own values, which every role can read and only the owner can change.
+    {
+      title: "Settings",
+      url: "/settings",
+      icon: <Settings />,
+      requiredPermission: "tenant:view",
     },
     {
       title: "Super admin",

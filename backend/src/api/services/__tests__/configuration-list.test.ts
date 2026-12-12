@@ -172,6 +172,28 @@ describe("listConfigurationsService — drift", () => {
     configFindMany.mockResolvedValue([{ version: 1, createdAt: new Date(), createdById: null }]);
     configFindFirst.mockResolvedValue({
       payload: {
+        prices: [{ slot: 1, priceMinor: 1500 }],
+        wiring: { version: 2, motor: { stepsPerVend: 6400 }, slots: [{ slot: 1, pins: [18] }] },
+      },
+    });
+    userFindMany.mockResolvedValue([]);
+
+    const [, result] = await listConfigurationsService(MACHINE);
+
+    expect(result?.drift).toEqual({ wiring: false, prices: false });
+  });
+
+  // Versions stored before the payload dropped `cash` still hold `cash: {}`;
+  // that key is neither wiring nor prices, so it is no drift.
+  it("reports no drift for a version stored with the old cash block", async () => {
+    machineFindFirst.mockResolvedValue({
+      id: MACHINE,
+      stepsPerVend: 6400,
+      slots: [{ slotNumber: 1, price: "15.00", product: null, pins: [{ number: 18 }] }],
+    });
+    configFindMany.mockResolvedValue([{ version: 1, createdAt: new Date(), createdById: null }]);
+    configFindFirst.mockResolvedValue({
+      payload: {
         cash: {},
         prices: [{ slot: 1, priceMinor: 1500 }],
         wiring: { version: 2, motor: { stepsPerVend: 6400 }, slots: [{ slot: 1, pins: [18] }] },
@@ -196,7 +218,6 @@ describe("listConfigurationsService — drift", () => {
     configFindMany.mockResolvedValue([{ version: 1, createdAt: new Date(), createdById: null }]);
     configFindFirst.mockResolvedValue({
       payload: {
-        cash: {},
         prices: [{ slot: 1, priceMinor: 1500 }],
         wiring: { version: 2, motor: { stepsPerVend: 6400 }, slots: [{ slot: 1, pins: [18] }] },
       },
@@ -217,7 +238,6 @@ describe("listConfigurationsService — drift", () => {
     configFindMany.mockResolvedValue([{ version: 1, createdAt: new Date(), createdById: null }]);
     configFindFirst.mockResolvedValue({
       payload: {
-        cash: {},
         prices: [{ slot: 1, priceMinor: 1500 }],
         wiring: { version: 2, motor: { stepsPerVend: 6400 }, slots: [{ slot: 1, pins: [18] }] },
       },

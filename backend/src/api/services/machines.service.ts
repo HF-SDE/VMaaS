@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 
 import * as Sentry from "@sentry/node";
 import { type Result, err, ok } from "@vmaas/shared/lib/error-handling";
+import { resolveQueueFullPolicy } from "@vmaas/shared/lib/queue-full-policy";
 import type { GetPaginatedResult } from "@vmaas/shared/types/data-table";
 import {
   type GetMachinesParams,
@@ -19,6 +20,7 @@ import {
   type SimpleMachine,
   type SimpleMachineSearchParams,
 } from "@vmaas/shared/types/machine";
+import type { InheritedQueueFullPolicy, QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy";
 import type { SimpleSite } from "@vmaas/shared/types/site";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -46,7 +48,20 @@ export type SlotsNotEmptyError = { reason: "SLOTS_NOT_EMPTY"; message: string; s
 /** A machine row with the site it stands at, as every tenant-scoped read
  *  returns it — see the invariant note on `narrowToSite` below. */
 export type MachineListItem = Machine & MachineSite;
-export type MachineDetail = MachineListItem & MachineUsage & MachineKpis;
+export type MachineDetail = MachineListItem & MachineUsage & MachineKpis & InheritedQueueFullPolicy;
+
+/**
+ * What `updateMachineService` answers. `republish` says the write changed the
+ * machine's queue-full policy or its site (whose policy may differ), so the
+ * machine has to be republished; the controller does that, as the slot
+ * controller does after a price edit.
+ *
+ * The publish is left to the controller rather than done here on purpose:
+ * this module is part of the admin frontend's type program (through
+ * `src/types/responses`), and the configuration service would pull the MQTT
+ * client and the backend's config into it.
+ */
+export type MachineUpdate = { machine: MachineDetail; republish: boolean };
 
 /** What the detail read takes beyond the id — only the KPI window so far. */
 export type MachineReadParams = { days?: number };
@@ -86,8 +101,9 @@ function narrowToSite<T extends { id: string; site: SimpleSite | null }>(machine
 /** The columns a write accepts. `siteId` is checked against the tenant before
  *  it reaches Prisma, so a machine can never be moved to another tenant's site.
  *  No `null`: `updateMachineSchema` takes no `null` either — moving a machine
- *  means naming another site, never clearing the one it stands at. */
-export type MachineWriteData = { name?: string; siteId?: string };
+ *  means naming another site, never clearing the one it stands at.
+ *  `queueFullPolicy` does take `null`: the machine inherits again. */
+export type MachineWriteData = { name?: string; siteId?: string; queueFullPolicy?: QueueFullPolicy | null };
 
 function isSortField(value: string): value is MachineSortField {
   return (MACHINE_SORT_FIELDS as readonly string[]).includes(value);
@@ -517,9 +533,15 @@ export async function getMachineByIdService(
     // A tenant-scoped machine with no site would violate the invariant this
     // read's type relies on; filtered here so it reads as not-found rather
     // than reaching the narrow below at all.
+    // The site's and the tenant's policy ride along only to work out
+    // `inheritedQueueFullPolicy`; they are not part of the answer.
     const machine = await prisma.machine.findFirst({
       where: { id, tenantId, siteId: { not: null } },
-      include: { site: SITE_SELECT, _count: { select: { slots: true, sales: true } } },
+      include: {
+        site: { select: { ...SITE_SELECT.select, queueFullPolicy: true } },
+        tenant: { select: { queueFullPolicy: true } },
+        _count: { select: { slots: true, sales: true } },
+      },
     });
 
     if (!machine) return err(MACHINE_NOT_FOUND);
@@ -527,27 +549,59 @@ export async function getMachineByIdService(
     const withSite = narrowToSite(machine);
     if (!withSite) return err(MACHINE_NOT_FOUND);
 
-    const { _count, ...rest } = withSite;
+    const {
+      _count,
+      tenant,
+      site: { queueFullPolicy: sitePolicy, ...site },
+      ...rest
+    } = withSite;
 
     // After the 404, not beside it: there is no point costing eight queries for
     // a machine this tenant cannot see.
     const kpi = await readMachineKpi(tenantId, id, clampKpiDays(params.days));
 
-    return ok({ ...rest, canDelete: _count.slots + _count.sales === 0, kpi });
+    return ok({
+      ...rest,
+      site,
+      inheritedQueueFullPolicy: resolveQueueFullPolicy(null, sitePolicy, tenant?.queueFullPolicy),
+      canDelete: _count.slots + _count.sales === 0,
+      kpi,
+    });
   } catch (error) {
     return unknownError("reading", error);
   }
 }
 
+/**
+ * `republish` is true when the write changes the machine's queue-full policy
+ * or moves it to another site. A rename, or a write that sends the values
+ * already saved, is not such a change.
+ */
 export async function updateMachineService(
   tenantId: string,
   id: string,
   data: MachineWriteData,
-): Promise<Result<MachineNotFoundError | MachineSiteNotFoundError | UnknownMachineError, MachineDetail>> {
+): Promise<Result<MachineNotFoundError | MachineSiteNotFoundError | UnknownMachineError, MachineUpdate>> {
+  let republish = false;
+
   try {
     // Only when the write moves the machine: an update that just renames it
     // should not pay for a lookup, and has no site to vouch for.
     if (data.siteId !== undefined && !(await tenantOwnsSite(tenantId, data.siteId))) return err(SITE_NOT_FOUND);
+
+    // Same: only a write that could change what the machine is told to do
+    // when its queue is full needs the values it is replacing.
+    if (data.siteId !== undefined || data.queueFullPolicy !== undefined) {
+      const before = await prisma.machine.findFirst({
+        where: { id, tenantId },
+        select: { siteId: true, queueFullPolicy: true },
+      });
+      if (!before) return err(MACHINE_NOT_FOUND);
+
+      republish =
+        (data.siteId !== undefined && data.siteId !== before.siteId) ||
+        (data.queueFullPolicy !== undefined && data.queueFullPolicy !== before.queueFullPolicy);
+    }
 
     // updateMany rather than update: it takes the tenant in its filter, where
     // `update` only accepts a unique field and would write across tenants.
@@ -558,7 +612,10 @@ export async function updateMachineService(
     return unknownError("updating", error);
   }
 
-  return getMachineByIdService(tenantId, id);
+  const [error, machine] = await getMachineByIdService(tenantId, id);
+  if (error) return err(error);
+
+  return ok({ machine, republish });
 }
 
 export type DisableMachineResult = { machineId: string; kicked: boolean };
