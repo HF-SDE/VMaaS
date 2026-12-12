@@ -12,9 +12,9 @@ You find them in the sidebar under **Management** > **Machines**. Alerts have th
 
 | What you want to do | Permission | Default roles that have it |
 | --- | --- | --- |
-| See the machines list and open a machine (cards, slots, preview) | `machine:read` | owner, admin, operator, viewer |
+| See the machines list and open a machine (cards, slots, preview, settings) | `machine:read` | owner, admin, operator, viewer |
 | Add (claim) a machine and get a setup code | `machine:write` | owner, admin |
-| Edit a machine (rename it, move it to another site) | `machine:write` | owner, admin |
+| Edit a machine (rename it, move it to another site, choose what it does when its sales queue is full) | `machine:write` | owner, admin |
 | Delete a machine | `machine:write` | owner, admin |
 | Edit a slot (product, stock, capacity, price) and **Confirm count** | `slot:manage` | owner, admin, operator |
 | **Edit layout** (slots, sizes and motor wiring) | Super admin only | — |
@@ -239,7 +239,7 @@ At the top:
   [Delete a machine](#delete-a-machine).
 - **Edit layout**, for super admins only. See [Super admin](super-admin.md).
 
-Below are two tabs, **Overview** and **Preview**.
+Below are three tabs, **Overview**, **Preview** and **Settings**.
 
 ### Overview: the four cards
 
@@ -295,27 +295,59 @@ price of its own) and **Position**, with the buttons **View product** and **Edit
 
 A machine without slots shows `This machine has no slots yet.`
 
+### Settings
+
+**Settings** shows what the machine does when it has been offline so long that its queue of unsent sales is full.
+Everyone who can open the machine sees it.
+
+![The Settings tab: the setting the machine follows, and where it comes from](images/machine-settings.png)
+
+The card **When the sales queue is full** shows:
+
+- The value the machine follows, **Keep selling** or **Stop selling**.
+- Where it comes from: `Set on this machine` when the machine has a setting of its own, otherwise
+  `Follows the site setting`. A site without a setting of its own follows the organization, so this can also be the
+  organization's value.
+- What the value does, and `The queue only fills after about 240 sales without a connection.`
+
+The tab is read-only. To change the setting, use [Edit a machine](#edit-a-machine). The setting and the levels it
+comes from are explained in [Organization settings](organization-settings.md).
+
 ---
 
 ## Edit a machine
 
-You can rename a machine or move it to another of your sites.
+You can rename a machine, move it to another of your sites, or choose what it does when its sales queue is full.
 
 ![Editing a machine](images/machine-edit.png)
 
 1. Open the machine.
 2. Click **Edit**.
-3. Change **Name**, **Site** or both.
+3. Change what you need: **Name**, **Site** or **When the sales queue is full**.
 4. Click **Save changes**.
 
 | Field | Required | Rules/limits | Notes |
 | --- | --- | --- | --- |
 | **Name** | Yes | At least one character other than spaces. | Only used in the app. |
 | **Site** | Yes | One of your organization's sites, picked from the list. | Starts filled in with the current site. Clearing it gives `site is required`. |
+| **When the sales queue is full** | Yes | **Use site setting (…)**, **Keep selling** or **Stop selling**. | Starts with the machine's own setting, or with **Use site setting (…)** when it has none. The brackets show what the site's setting is right now. After you pick another **Site**, the option reads just **Use site setting** until you save. |
 
-**What happens next**: the toast `Machine saved.` appears and the page shows the new values. The machine's sales and
-alerts stay with it and now count under the new site. You can move a machine at any time, also after it has been
-activated: it keeps its connection, and price and stock updates still reach it.
+The dialog says: "Change the name, move the machine to another site or choose what it does when its sales queue is
+full, and save to update it." Under **When the sales queue is full** it explains the chosen value and adds
+`The queue only fills after about 240 sales without a connection.`
+
+**Use site setting** means the machine has no setting of its own: it does what its site says, and the site may in turn
+follow the organization. **Keep selling** or **Stop selling** gives the machine its own value, which wins over the
+site and the organization. See [Organization settings](organization-settings.md#organization-site-and-machine).
+
+**What happens next**
+
+- The toast `Machine saved.` appears and the page shows the new values.
+- The machine's sales and alerts stay with it and now count under the new site. You can move a machine at any time,
+  also after it has been activated: it keeps its connection, and price and stock updates still reach it.
+- If the change alters what the machine does when its sales queue is full (you changed the setting, or moved it to a
+  site with a different one), the new value is sent to the machine and a second message tells you how that went. See
+  [How slot changes reach the machine](#how-slot-changes-reach-the-machine).
 
 ---
 
@@ -408,8 +440,11 @@ The machine keeps its own copy of each slot's **price** and **stock**. When you 
 platform works out whether that copy needs to change. If it does, it stores a new version and tells the machine over
 its live connection that a new version is ready. The machine then fetches it.
 
-Only prices and stock travel this way. Product names, capacity and anything else stay on the platform, and the motor
-wiring never changes from these pages.
+Only prices, stock and the machine's **When the sales queue is full** setting travel this way. Product names,
+capacity and anything else stay on the platform, and the motor wiring never changes from these pages.
+
+The setting travels the same way, with the same messages, when you change it for the machine, for its site, or for
+the whole organization. See [Organization settings](organization-settings.md).
 
 ```mermaid
 flowchart TD
@@ -453,7 +488,9 @@ message, but the platform still raises an alert if the update fails.
 ### Remote commands
 
 The configuration update above is the only thing the app sends to a machine. There are no remote commands such as
-restart, unlock or test vend, and you cannot take a machine out of service from the app.
+restart, unlock or test vend, and you cannot take a machine out of service from the app. **Stop selling** only makes a
+machine show `OUT OF SERVICE` while its sales queue is full, see
+[At the machine](at-the-machine.md#when-the-sales-queue-is-full).
 
 ---
 
@@ -515,6 +552,7 @@ and there is no way to delete it or archive it from the app.
 | `<machine> is offline. It will be updated the next time it comes online.` | Your change is saved and waits for the machine. Nothing else to do. |
 | `The update did not reach <machine>. See Alerts.` | The machine refused the update or did not answer in time. Check [Machine alerts](machine-alerts.md). The alert clears itself when a later update is applied. |
 | Only `Slot saved.` and no message about the machine | Nothing changed for the machine, or the machine has not been activated yet. |
+| Only `Machine saved.` after changing **When the sales queue is full** | What the machine does did not change, for example because you picked **Keep selling** while it already followed a site on **Keep selling**. Or the machine has not been activated yet. |
 | `No slots configured` / `This machine has no slots yet.` | The machine's layout has not been set up. Ask a super admin. |
 | `An unexpected error occurred. Please try again.` | Something failed on the platform. Try again in a moment. |
 
@@ -524,6 +562,7 @@ and there is no way to delete it or archive it from the app.
 
 - [Getting started](getting-started.md) – signing in, organizations, subscription and navigation
 - [Sites](sites.md) – the places machines stand
+- [Organization settings](organization-settings.md) – what machines do when their sales queue is full
 - [Products](products.md) – what slots sell, and product prices
 - [Machine alerts](machine-alerts.md) – offline, error and tamper alerts
 - [Dashboard](dashboard.md) – the restock queue and organization-wide figures

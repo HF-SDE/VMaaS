@@ -383,7 +383,9 @@ per deliberate change.
 ![The Configuration card at the bottom of the editor](images/layout-editor-publish.png)
 
 A version contains each slot's number and motor pins, the steps per vend, the price of each slot (the slot's own price,
-or else its product's price; a slot with neither can't be sold), and the current stock.
+or else its product's price; a slot with neither can't be sold), the current stock, and the
+**When the sales queue is full** setting that applies to the machine (its own, its site's or the organization's; see
+[Organization settings](organization-settings.md)).
 
 1. Make sure the layout is saved. While there are unsaved changes, **Publish** is greyed out and the section says
    "Save the layout before publishing — publishing now would publish the last saved wiring, not these unsaved changes."
@@ -403,8 +405,8 @@ version, even when nothing has changed.
 
 The machine only talks to the platform after it has been activated with its setup code. From then on:
 
-- **Online:** it gets the command within seconds, fetches the newest version, applies the prices and stock, and sends
-  the wiring and steps per vend to its motor board.
+- **Online:** it gets the command within seconds, fetches the newest version, applies the prices, stock and setting,
+  and sends the wiring and steps per vend to its motor board.
 - **Offline:** the command waits for up to 24 hours and is sent again when the machine reconnects.
 - **Every start-up:** once it has Wi-Fi, the machine fetches the newest version anyway. A version published before the
   machine was claimed, or while it was switched off for longer than a day, arrives this way.
@@ -422,8 +424,9 @@ arrived.
 ### Prices and stock after the first version
 
 Once a machine has a published version, the customer's own changes reach it without you: changing a slot's product,
-price or stock, confirming a stock count, or changing a product's price publishes a new version with the new prices
-and stock on top of the wiring you last published (only if the prices or stock actually changed). Those versions show up in your publish history under the customer's name. A customer can
+price or stock, confirming a stock count, changing a product's price, or changing what the machine does when its sales
+queue is full (for the organization, its site or the machine) publishes a new version with the new prices, stock and
+setting on top of the wiring you last published (only if one of them actually changed). Those versions show up in your publish history under the customer's name. A customer can
 never change the wiring this way. Before the first version exists, their price changes are stored but not sent.
 
 ## The publish history and the drift warning
@@ -431,7 +434,7 @@ never change the wiring this way. Before the first version exists, their price c
 The **Configuration** section lists every version, newest first: `vN`, who published it, and when (in your browser's
 date format).
 
-- Versions created by the customer's price and stock changes show that user's name.
+- Versions created by the customer's price, stock and setting changes show that user's name.
 - Version 1, when it was published automatically at activation, shows **Unknown**.
 - With no versions yet: "Nothing published yet."
 
@@ -453,7 +456,8 @@ Every version except the newest has a **Roll back to vN** button.
 1. Press **Roll back to vN** on the version you want. There is no confirmation.
 
 The old version's wiring, steps per vend **and prices** are published again as a new version on top of the history
-(with today's stock). The toasts and delivery are the same as for **Publish**. Nothing is deleted from the history.
+(with today's stock and today's **When the sales queue is full** setting). The toasts and delivery are the same as
+for **Publish**. Nothing is deleted from the history.
 
 **Gotchas**
 

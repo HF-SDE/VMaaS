@@ -54,7 +54,7 @@ Every alert has one of three types. The type is shown as a coloured badge.
 | Type | Badge | Raised when | Resolves itself? |
 | --- | --- | --- | --- |
 | **Offline** | Amber | A machine that was online loses its connection to the platform. | Yes, when the machine connects again. |
-| **Error** | Red | A configuration update (new prices, products or stock) did not reach a machine. | Yes, the next time an update reaches that machine. |
+| **Error** | Red | A configuration update (new prices, products, stock or settings) did not reach a machine. | Yes, the next time an update reaches that machine. |
 | **Tamper** | Orange | Reserved for tampering with a machine. The platform does not raise tamper alerts yet. | — |
 
 ### Offline
@@ -87,6 +87,9 @@ The app sends an update to a machine when you:
   price),
 - change a slot's price, product or quantity,
 - confirm a slot's count,
+- change what machines do when their sales queue is full, for the organization,
+  a site or a machine (to every machine that follows that setting; see
+  [Organization settings](organization-settings.md)),
 - or, for super admins, publish a machine layout.
 
 What happens next depends on the machine:

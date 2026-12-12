@@ -11,7 +11,7 @@ also have a contact person, a postal address and a pin on a map.
 | What you want to do | Permission needed | Default roles that have it |
 | --- | --- | --- |
 | See the site list and open a site | `site:read` | owner, admin, operator, viewer |
-| Create, edit and delete sites | `site:write` | owner, admin |
+| Create, edit and delete sites, including the site's **When the sales queue is full** setting | `site:write` | owner, admin |
 
 - Roles can be edited, so your organization may have set this up differently.
   See [Users and roles](users-and-roles.md).
@@ -38,6 +38,9 @@ also have a contact person, a postal address and a pin on a map.
 - A site with machines cannot be deleted. Sites cannot be archived.
 - Changing a site's name, address or contact details does not send anything to
   the machines. The new name simply shows wherever the site is listed.
+- Changing the site's **When the sales queue is full** setting does: it is sent
+  to every machine at the site that has no setting of its own. See
+  [Step 4: Settings](#step-4-settings).
 - A site belongs to your organization only. Other organizations never see it.
 
 ---
@@ -115,26 +118,27 @@ details and address now or later.
 1. On the site list, click **Create Site** (top right).
 2. The **Create Site** dialog opens: "Start with the site's name — contact
    details and the address are optional and can be added later."
-3. Work through the four steps below. Click **Next** to go on and **Back** to go
+3. Work through the five steps below. Click **Next** to go on and **Back** to go
    back. On the first step, **Cancel** closes the dialog without saving.
 4. On the last step, click **Create site**.
 
 ### The steps
 
-The steps are shown as tabs across the top of the dialog, numbered 1 to 4. In a
+The steps are shown as tabs across the top of the dialog, numbered 1 to 5. In a
 narrow window only the numbers are shown. A step you have passed shows a tick
 instead of its number. You can also click a tab to jump straight to it.
 
 A step with an error blocks everything after it: **Next** is greyed out and the
 later tabs cannot be clicked until you fix it. Because the first step needs a
-name, steps 2–4 stay locked until you type one.
+name, steps 2–5 stay locked until you type one.
 
 | Step | Tab | What you fill in |
 | --- | --- | --- |
 | 1 | **General** | The site's name. "The only thing a site needs to exist. Everything after this step is optional." |
 | 2 | **Contact** | The person to contact about the site. "Who to reach about this site. All optional." |
 | 3 | **Address** | The postal address and map pin, with an address search. |
-| 4 | **Confirm** | A summary to check before you save. |
+| 4 | **Settings** | What the site's machines do when their sales queue is full. "How the machines at this site behave. Optional: a site follows the organization's settings until you choose otherwise, and a machine can still override the site." |
+| 5 | **Confirm** | A summary to check before you save. |
 
 ### Step 1: General
 
@@ -174,9 +178,36 @@ pin. You can also type them yourself." If the site has a pin, a map with the pin
 is shown between the search box and the fields. You can drag the map and use the
 **+** and **−** buttons to zoom. This only changes the view, not the pin.
 
-### Step 4: Confirm
+### Step 4: Settings
 
-![Step 4: Confirm](images/site-new-4.png)
+![Step 4: Settings, with the choices open](images/site-new-settings.png)
+
+| Field | Required | Rules/limits | Notes |
+| --- | --- | --- | --- |
+| **When the sales queue is full** | No | **Use organization setting (…)**, **Keep selling** or **Stop selling**. | Starts on **Use organization setting (…)**. The brackets show the organization's setting right now. |
+
+Under the field, a line explains the chosen value, followed by "The queue only
+fills after about 240 sales without a connection."
+
+- **Use organization setting** means the site has no setting of its own. Its
+  machines do what the organization's **Settings** page says, also when the
+  owner changes it later.
+- **Keep selling** or **Stop selling** gives the site a value of its own. It
+  applies to every machine at the site that has no setting of its own, whatever
+  the organization's setting is.
+- A machine can still have its own setting, which wins over the site's. See
+  [Machines](machines.md#edit-a-machine).
+
+What the two values do, and how the organization, site and machine levels fit
+together, is explained in
+[Organization settings](organization-settings.md#when-the-sales-queue-is-full).
+
+If the organization's setting could not be read, for example because your role
+lacks `tenant:view`, the option reads just **Use organization setting**.
+
+### Step 5: Confirm
+
+![Step 5: Confirm](images/site-new-4.png)
 
 - At the top, a map with the pin, labelled with the site's name. If there is no
   pin, you see "No location picked" instead.
@@ -187,6 +218,7 @@ is shown between the search box and the fields. You can drag the map and use the
 | **Name** | The name. |
 | **Contact** | Name, phone and email, separated by "·". |
 | **Address** | Address line 1, postal code and city, and country code. |
+| **When the sales queue is full** | **Keep selling** or **Stop selling**, or the **Use organization setting (…)** text if you left it on that. |
 
 An empty row reads "Not set". If something is wrong, click **Back** or a tab to
 fix it. Then click **Create site**.
@@ -304,7 +336,7 @@ Below that, the details are shown as cards:
 | **General** | **Last updated** (the date the site was last changed), **Coordinates** and **ID**. |
 | **Location** | The map with the site's pin (or "No pin for this site yet."), and the address under it, one line each for address line 1, postal code and city, and country code (or "No address on file."). The map cannot be moved or zoomed here. |
 | **Contact** | The contact's name, email and phone, or "No contact details for this site yet." Click the email to open your mail program, or the phone number to call it. |
-| (empty card) | "More coming soon". A reserved space; nothing to do here yet. |
+| **When the sales queue is full** | What the site's machines do when their sales queue is full, **Keep selling** or **Stop selling**, and where that comes from: "Set on this site" or "Follows the organization setting". A machine with a setting of its own does not follow it; see its **Settings** tab in [Machines](machines.md#settings). |
 
 The site page shows how many machines there are, but not which ones. To see
 them, search for the site's name on the **Machines** list. Its search box also
@@ -323,7 +355,7 @@ You need `site:write`.
 1. Open the site.
 2. Click **Edit**. The **Edit Site** dialog opens: "Step through the site's
    details and save to update it."
-3. The same four steps as when you [create a site](#create-a-site) are shown,
+3. The same five steps as when you [create a site](#create-a-site) are shown,
    filled in with the site's current details. The dialog always starts on
    **General**.
 4. Change what you need. The rules are the same as when you create a site.
@@ -331,10 +363,19 @@ You need `site:write`.
    close without saving.
 
 On the **Address** step, the search box starts with the site's current address,
-and the map shows the current pin if there is one.
+and the map shows the current pin if there is one. On the **Settings** step, the
+field starts with the site's own setting, or with
+**Use organization setting (…)** if it has none.
 
 **Afterwards:** the dialog closes, the message "Site saved." appears and the
 page shows the new details.
+
+If you changed **When the sales queue is full**, the new value is sent to every
+machine at the site that has no setting of its own. For each one, a second
+message tells you how that went, the same as for a price change. See
+[How slot changes reach the machine](machines.md#how-slot-changes-reach-the-machine).
+Machines with a setting of their own are not affected, and neither are machines
+that have not been activated yet: they get the setting when they are activated.
 
 **Gotchas**
 
@@ -405,6 +446,8 @@ flowchart TD
 | The site has an address but no map | The address was typed by hand. Pick a suggestion in the address search to add a pin. |
 | The country code field stayed empty after picking a suggestion | The suggestion had no two-letter country code. Type it yourself, e.g. `DK`. |
 | The map area stays grey or empty | The map images could not be loaded. Check your internet connection and reload. |
+| Only "Site saved." after changing **When the sales queue is full** | No activated machine at the site follows the site's setting, or what they do did not change, for example because you picked **Keep selling** while the site already followed an organization on **Keep selling**. |
+| **Use organization setting** shows no value in brackets | The organization's setting could not be read, for example because your role lacks `tenant:view`. You can still save; the site then follows whatever the organization's setting is. |
 
 ---
 
@@ -412,6 +455,7 @@ flowchart TD
 
 - [Machines](machines.md) — adding a machine to a site and moving it to another
 - [Dashboard](dashboard.md)
+- [Organization settings](organization-settings.md) — what machines do when their sales queue is full
 - [Users and roles](users-and-roles.md) — who has `site:read` and `site:write`
 - [Getting started](getting-started.md) — signing in, organizations and subscription
 - [Products](products.md)
