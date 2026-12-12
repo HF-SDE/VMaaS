@@ -84,8 +84,9 @@ export function ProductActions({
         {archived ? "Restore" : "Archive"}
       </Button>
 
-      {/* A product stocked by a slot cannot be deleted at all — the button is
-          left out rather than shown disabled, and the card states the usage. */}
+      {/* A product in a slot or with sales cannot be deleted at all — the
+          button is left out rather than shown disabled, and the card states
+          the usage. */}
       {canDelete && (
         <DeleteProductDialog
           name={name}

@@ -51,7 +51,7 @@ export const salesColumns: ColumnDef<DataTableFeatures, SalesResponse>[] = [
           {row.original.product.name}
         </Link>
       ) : (
-        <span className="text-muted-foreground italic">Deleted product</span>
+        <span className="text-muted-foreground italic">No product</span>
       ),
   },
   {

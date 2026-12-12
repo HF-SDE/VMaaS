@@ -40,9 +40,8 @@ interface PublishResult {
    * `null` when the machine has no tenant yet: this editor serves both
    * claimed and unclaimed machines (see `getMachineForLayoutService`), but a
    * machine command needs a tenant. The configuration is still stored and
-   * versioned either way; delivering it to the machine additionally needs a
-   * device-side fetch on boot, which is not built yet (a future firmware
-   * plan), so an unclaimed machine does not receive it automatically.
+   * versioned either way, and the machine fetches the newest version every
+   * time it starts, so an unclaimed machine picks it up once it is activated.
    */
   commandId: string | null
 }
@@ -65,6 +64,11 @@ interface PublishPanelProps {
    * published.
    */
   savedRevision: number
+  /**
+   * Whether the layout has any slots. A refused publish (422) is either "no
+   * slots" or "a slot has no pin", and only the status reaches this panel.
+   */
+  hasSlots: boolean
 }
 
 /**
@@ -76,6 +80,7 @@ export function PublishPanel({
   machineId,
   layoutIsDirty,
   savedRevision,
+  hasSlots,
 }: PublishPanelProps) {
   const [versions, setVersions] = useState<ConfigurationVersion[]>([])
   const [drift, setDrift] = useState<ConfigurationDrift | null>(null)
@@ -113,7 +118,7 @@ export function PublishPanel({
 
     if (error) {
       toast.error("The configuration was not published", {
-        description: publishErrorMessage(error.status),
+        description: publishErrorMessage(error.status, hasSlots),
       })
       return
     }
@@ -121,12 +126,12 @@ export function PublishPanel({
     if (result.commandId) {
       toast.success(`Published version ${result.version}`, {
         description:
-          "Stored as the new version, and a command was published on the machine's MQTT topic. The device doesn't yet fetch or apply it.",
+          "The machine was told to fetch it. An online machine applies it within seconds, an offline one when it reconnects.",
       })
     } else {
       toast.success(`Version ${result.version} stored`, {
         description:
-          "This machine has no tenant yet, so nothing was sent. The wiring is saved as this version; delivering it to the machine needs a device-side fetch that isn't built yet.",
+          "This machine has no tenant yet, so nothing was sent. It fetches the newest version once it has been claimed and activated.",
       })
     }
 
@@ -140,10 +145,11 @@ export function PublishPanel({
           <h2 className="font-semibold">Configuration</h2>
           <p className="text-sm text-muted-foreground">
             Saving the layout stores it. Publishing reviews it as the next
-            deliberate version and, for a claimed machine, publishes a command
-            on its MQTT topic. The device doesn&apos;t fetch or apply
-            configuration yet, so nothing changes on the machine itself until
-            that&apos;s built.
+            deliberate version and tells a claimed machine to fetch it. An
+            online machine applies it within seconds, an offline one when it
+            reconnects. A machine also fetches the newest version every time it
+            starts, so one that isn&apos;t claimed yet gets it once it&apos;s
+            activated.
           </p>
         </div>
         <Button onClick={() => publish()} disabled={busy || layoutIsDirty}>

@@ -8,13 +8,7 @@ import type { SubscriptionPlan } from "@vmaas/shared/schemas";
 import type { TenantInvoice, TenantInvoicePage } from "@vmaas/shared/types/invoice";
 import type Stripe from "stripe";
 
-import {
-  claimTrial,
-  getTenantSubscription,
-  grantsAccess,
-  releaseTrial,
-  setSubscriptionStatus,
-} from "./subscriptions.service";
+import { claimTrial, getTenantSubscription, releaseTrial, setSubscriptionStatus } from "./subscriptions.service";
 
 /**
  * Everything that talks to Stripe.
@@ -40,6 +34,18 @@ export type UnknownTenantError = { reason: "UNKNOWN_TENANT"; message: string };
  * series and orphans the history of the old one.
  */
 const INTEGRATION_IDENTIFIER = "vmaas-tenant-billing-qwrtkzpm";
+
+/**
+ * The statuses in which the tenant's Stripe subscription is still running —
+ * paid up, or owed. A checkout in any of them would start a second subscription
+ * next to it and bill the tenant twice; a past-due or unpaid one is settled in
+ * the billing portal instead.
+ *
+ * `incomplete` is left out on purpose: it also stands for Stripe's
+ * `incomplete_expired`, a subscription that is over, and checking out again is
+ * the only way on from there.
+ */
+const LIVE_SUBSCRIPTION_STATUSES: readonly subscription_status[] = ["active", "trialing", "past_due", "unpaid"];
 
 /** Stripe errors are separated from ours so the controller can say "Stripe
  *  refused this" rather than reporting a 500 the application did not cause. */
@@ -221,12 +227,17 @@ export async function createCheckoutSession(input: {
   // for the same tenant, and the tenant would be billed twice for one seat.
   // Checked before the claim so a mistaken second checkout cannot spend a
   // trial the tenant never gets to use.
-  if (grantsAccess(subscription.status) && subscription.stripeSubscriptionId) {
+  if (LIVE_SUBSCRIPTION_STATUSES.includes(subscription.status) && subscription.stripeSubscriptionId) {
     return err({
       reason: "ALREADY_SUBSCRIBED",
-      message: "This organization already has an active subscription.",
+      message: "This organization already has a subscription.",
     });
   }
+
+  // Before the claim, so the trial an abandoned checkout was holding is free
+  // again by the time this one asks for it.
+  const [expireError] = await expireOpenCheckouts(input.tenantId, subscription.stripeCustomerId);
+  if (expireError) return err(expireError);
 
   // Claimed before Stripe is called, not after: the claim is what serialises
   // two checkouts opened at once, and a claim recorded afterwards could not.
@@ -287,6 +298,61 @@ export async function createCheckoutSession(input: {
     await releaseClaimedTrial(claim.trialDays, input.userId, input.tenantId);
     return stripeError("opening checkout", error);
   }
+}
+
+/**
+ * Expires the tenant's checkouts that are still open, and gives back the trial
+ * any of them claimed.
+ *
+ * Opening a new checkout means the last one was abandoned: the user came back
+ * from Stripe without paying. Left open, it would keep the trial until Stripe
+ * expires it a day later — so the retry would be charged from day one — and it
+ * could still be completed next to the new one, subscribing the tenant twice.
+ *
+ * The trial owner is taken off a session before it is expired. Otherwise the
+ * `checkout.session.expired` this sets off would arrive after the new checkout
+ * has claimed the trial for the same user and tenant, and give that claim back.
+ * A session Stripe will not expire — one completed a moment ago — fails the
+ * call and keeps its claim, so the trial it just started is not handed out
+ * again.
+ */
+async function expireOpenCheckouts(
+  tenantId: string,
+  customerId: string | null,
+): Promise<Result<StripeApiError | UnknownBillingError, null>> {
+  // Collected before any is expired, so the listing is not paged through while
+  // it is being changed.
+  const abandoned: Stripe.Checkout.Session[] = [];
+  try {
+    // Narrowed to the customer when the tenant has one. A first checkout has
+    // none yet, so its sessions are told apart by `client_reference_id` alone.
+    for await (const session of stripe.checkout.sessions.list({
+      status: "open",
+      ...(customerId ? { customer: customerId } : {}),
+    })) {
+      if (session.client_reference_id === tenantId) abandoned.push(session);
+    }
+  } catch (error) {
+    return stripeError("closing the previous checkout", error);
+  }
+
+  for (const session of abandoned) {
+    const { trialUserId } = session.metadata ?? {};
+
+    try {
+      if (trialUserId) await stripe.checkout.sessions.update(session.id, { metadata: { trialUserId: "" } });
+      await stripe.checkout.sessions.expire(session.id);
+    } catch (error) {
+      return stripeError("closing the previous checkout", error);
+    }
+
+    if (trialUserId) {
+      const [releaseError] = await releaseTrial(trialUserId, tenantId);
+      if (releaseError) return err(releaseError);
+    }
+  }
+
+  return ok(null);
 }
 
 /**
@@ -549,7 +615,8 @@ async function applyEvent(event: Stripe.Event): Promise<ApplyResult | null> {
 
     // The trial is claimed when checkout opens, so a session that Stripe gives
     // up on has to give the claim back or changing your mind on Stripe's page
-    // costs you the trial you never started.
+    // costs you the trial you never started. A session a newer checkout
+    // replaced has already given it back, and carries no `trialUserId` here.
     case "checkout.session.expired": {
       const { tenantId, trialUserId } = event.data.object.metadata ?? {};
 

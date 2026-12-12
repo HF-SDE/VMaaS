@@ -16,7 +16,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-import { slotColumnNames, slotColumns, type SlotListItem } from "./slot-columns"
+import {
+  createSlotColumns,
+  slotColumnNames,
+  type SlotListItem,
+} from "./slot-columns"
 
 /**
  * The slots of one machine, sorted and filtered in the browser.
@@ -32,8 +36,22 @@ import { slotColumnNames, slotColumns, type SlotListItem } from "./slot-columns"
  * the feature is not registered in `dataTableFeatures`, and for two fields this
  * is the shorter of the two.
  */
-export function SlotsTable({ slots }: { slots: SlotListItem[] }) {
+export function SlotsTable({
+  slots,
+  canManageSlots,
+}: {
+  slots: SlotListItem[]
+  /** Whether rows offer "Edit slot" — from the page's session. */
+  canManageSlots: boolean
+}) {
   const [search, setSearch] = React.useState("")
+
+  // Rebuilt only when the permission changes: a fresh array on every render
+  // would reset the table's column state.
+  const columns = React.useMemo(
+    () => createSlotColumns({ canManageSlots }),
+    [canManageSlots]
+  )
 
   const filtered = React.useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -85,7 +103,7 @@ export function SlotsTable({ slots }: { slots: SlotListItem[] }) {
 
   return (
     <DataTable
-      columns={slotColumns}
+      columns={columns}
       data={filtered}
       showPagination={false}
       toolbar={toolbar}

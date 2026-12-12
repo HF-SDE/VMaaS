@@ -28,6 +28,8 @@ import { EditSlotForm } from "./slot-form"
 
 type StockGridProps = {
   slots: SlotListItem[]
+  /** Whether a slot offers "Edit slot" — from the page's session. */
+  canManageSlots: boolean
 }
 
 /** The slot's box in the coordinate system `cords-grid` works in. */
@@ -94,9 +96,11 @@ const LEVEL_LABEL: Record<StockLevel, string> = {
 function SlotCell({
   slot,
   style,
+  canManageSlots,
 }: {
   slot: SlotListItem
   style: React.CSSProperties
+  canManageSlots: boolean
 }) {
   const [popoverOpen, setPopoverOpen] = React.useState(false)
   const [editOpen, setEditOpen] = React.useState(false)
@@ -160,26 +164,30 @@ function SlotCell({
             </dd>
           </dl>
 
-          <div className="flex justify-end gap-2">
-            {slot.product && (
-              <Button
-                variant="outline"
-                size="sm"
-                render={<Link href={`/products/${slot.product.id}`} />}
-              >
-                View product
-              </Button>
-            )}
-            <Button
-              size="sm"
-              onClick={() => {
-                setPopoverOpen(false)
-                setEditOpen(true)
-              }}
-            >
-              Edit slot
-            </Button>
-          </div>
+          {(slot.product || canManageSlots) && (
+            <div className="flex justify-end gap-2">
+              {slot.product && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={<Link href={`/products/${slot.product.id}`} />}
+                >
+                  View product
+                </Button>
+              )}
+              {canManageSlots && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setPopoverOpen(false)
+                    setEditOpen(true)
+                  }}
+                >
+                  Edit slot
+                </Button>
+              )}
+            </div>
+          )}
         </PopoverContent>
       </Popover>
 
@@ -210,7 +218,7 @@ function SlotCell({
   )
 }
 
-export function StockGrid({ slots }: StockGridProps) {
+export function StockGrid({ slots, canManageSlots }: StockGridProps) {
   const bounds = getBounds(slots.map(toStockRow))
 
   if (!bounds) {
@@ -253,6 +261,7 @@ export function StockGrid({ slots }: StockGridProps) {
             <SlotCell
               key={slot.id}
               slot={slot}
+              canManageSlots={canManageSlots}
               style={{
                 gridColumn: `${position.column} / span ${position.width}`,
                 gridRow: `${position.row} / span ${position.height}`,

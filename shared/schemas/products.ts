@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 
 export const createProductSchema = z.object({
   body: z.object({
-    name: z.string().min(1, { message: "name is required" }),
+    name: z.string().trim().min(1, { message: "name is required" }),
     price: z.number().positive({ message: "price must be a positive number" }),
   }),
 });
@@ -25,7 +25,7 @@ export const updateProductSchema = z.object({
   params: productIdParamsSchema.shape.params,
   body: z
     .object({
-      name: z.string().min(1, { message: "name is required" }).optional(),
+      name: z.string().trim().min(1, { message: "name is required" }).optional(),
       price: z.number().positive({ message: "price must be a positive number" }).optional(),
     })
     .refine((body) => body.name !== undefined || body.price !== undefined, {

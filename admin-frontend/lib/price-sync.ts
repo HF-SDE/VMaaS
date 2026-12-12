@@ -17,8 +17,13 @@ import type { PricePublishOutcome } from "@vmaas/shared/types/configuration"
  * so the tracking has to outlive it. PriceSyncListener feeds it the results.
  */
 
-/** Matches the backend's PRICE_RESULT_TIMEOUT_MS. */
-export const PRICE_SYNC_TIMEOUT_MS = 60_000
+/**
+ * Matches the backend's PRICE_RESULT_TIMEOUT_MS. A busy machine finishes the
+ * sale in progress before it applies the change, and the firmware allows that
+ * up to 120 s (Main-Controller config.h `wiring_result_timeout_ms`), so a
+ * shorter wait would turn a busy machine red.
+ */
+export const PRICE_SYNC_TIMEOUT_MS = 180_000
 
 export type PriceSyncNotice =
   | { kind: "warning"; message: string }

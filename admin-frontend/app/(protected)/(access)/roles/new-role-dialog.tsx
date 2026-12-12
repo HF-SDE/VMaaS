@@ -50,7 +50,7 @@ export function NewRoleDialog() {
               body: values,
             })
 
-            if (error) return roleWriteErrorMessage(error.status)
+            if (error) return roleWriteErrorMessage(error)
 
             toast.success("Role created.")
             setOpen(false)

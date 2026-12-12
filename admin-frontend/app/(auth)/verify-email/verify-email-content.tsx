@@ -57,7 +57,7 @@ export default function VerifyEmailContent() {
     setLoading(false)
 
     if (error) {
-      setError(error ?? "Noget gik galt. Prøv igen.")
+      setError(error ?? "Something went wrong. Please try again.")
     } else {
       setSent(true)
       startCooldown()
@@ -76,23 +76,24 @@ export default function VerifyEmailContent() {
             <MailWarning className="mb-2 h-10 w-10 text-muted-foreground" />
           )}
           <CardTitle className="text-lg md:text-xl">
-            {sent ? "E-mail sendt" : "Bekræft din e-mail"}
+            {sent ? "Email sent" : "Verify your email"}
           </CardTitle>
           <CardDescription className="text-xs md:text-sm">
             {sent ? (
               <>
-                Vi har sendt et nyt bekræftelseslink til{" "}
+                We have sent a new verification link to{" "}
                 <span className="font-medium text-foreground">{email}</span>.
-                Tjek din indbakke og klik på linket for at aktivere din konto.
+                Check your inbox and click the link to verify your email
+                address.
               </>
             ) : (
               <>
-                Din konto er endnu ikke bekræftet. Tjek din indbakke for et
-                bekræftelseslink
+                Your email address is not verified yet. Check your inbox for a
+                verification link
                 {email && (
                   <>
                     {" "}
-                    sendt til{" "}
+                    sent to{" "}
                     <span className="font-medium text-foreground">{email}</span>
                   </>
                 )}
@@ -114,9 +115,9 @@ export default function VerifyEmailContent() {
               {loading ? (
                 <Loader2 size={16} className="animate-spin" />
               ) : cooldown > 0 ? (
-                `Send igen om ${cooldown}s`
+                `Resend in ${cooldown}s`
               ) : (
-                "Send bekræftelsesmail igen"
+                "Resend verification email"
               )}
             </Button>
 
@@ -124,7 +125,7 @@ export default function VerifyEmailContent() {
               href="/login"
               className="text-sm underline underline-offset-4"
             >
-              Tilbage til login
+              Back to login
             </Link>
           </CardContent>
         )}
@@ -135,7 +136,7 @@ export default function VerifyEmailContent() {
               href="/login"
               className="text-sm underline underline-offset-4"
             >
-              Tilbage til login
+              Back to login
             </Link>
           </CardContent>
         )}

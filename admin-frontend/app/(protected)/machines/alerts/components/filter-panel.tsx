@@ -97,9 +97,12 @@ export function FilterPanel({
       </div>
 
       {/* Base UI spells this `multiple`, not Radix's `type="multiple"` — every
-          section is open by default and any of them can be closed. */}
+          section is open by default and any of them can be closed.
+          `keepMounted`: a closed section would otherwise unmount its picker,
+          and with it the names of the chosen machines and sites. */}
       <Accordion
         multiple
+        keepMounted
         className="rounded-none border-0"
         defaultValue={["time", "machines", "sites", "types"]}
       >

@@ -20,6 +20,8 @@ export function createSavePayload(
       endX: slot.endX,
       beginY: slot.beginY,
       endY: slot.endY,
+      // Only used for a new slot: the server keeps an existing slot's stored
+      // capacity, which the customer may have changed since this was loaded
       capacity: slot.capacity,
       pins: slot.pins,
     })),

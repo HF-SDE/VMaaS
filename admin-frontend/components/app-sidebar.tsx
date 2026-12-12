@@ -175,6 +175,24 @@ function getVisibleNavItems(
 
 const SIDEBAR_OPEN_GROUPS_STORAGE_KEY = "app-sidebar:open-groups"
 
+/** Which groups the user folded in or out, as last saved. Empty on the server,
+ *  and when nothing was saved or storage is unavailable: every group starts
+ *  open then. */
+function readSidebarOpenGroups(): Record<string, boolean> {
+  if (typeof window === "undefined") return {}
+
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(SIDEBAR_OPEN_GROUPS_STORAGE_KEY) ?? "{}"
+    )
+    return saved && typeof saved === "object"
+      ? (saved as Record<string, boolean>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
 function writeSidebarOpenGroups(state: Record<string, boolean>) {
   try {
     localStorage.setItem(SIDEBAR_OPEN_GROUPS_STORAGE_KEY, JSON.stringify(state))
@@ -262,9 +280,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [hasMounted, setHasMounted] = React.useState(false)
   React.useEffect(() => setHasMounted(true), [])
 
-  const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>(
-    {}
-  )
+  // Read lazily, not in an effect: the navigation renders as a skeleton until
+  // mounted, so the saved state cannot cause a hydration mismatch, and the
+  // groups appear already folded the way they were left.
+  const [openGroups, setOpenGroups] = React.useState(readSidebarOpenGroups)
   const shouldShowNavSkeleton = !hasMounted
 
   const handleOpenGroupChange = React.useCallback(
@@ -300,9 +319,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </div>
         <TeamSwitcher />
         {process.env["NEXT_PUBLIC_APP_VERSION"] && (
-          <Link href="/release-notes" className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {process.env["NEXT_PUBLIC_APP_VERSION"]}
-          </Link>
+          </span>
         )}
       </SidebarHeader>
       <SidebarContent className="gap-0">
@@ -436,10 +455,10 @@ export function NavBarFooter({ data }: { data: UserAvatarProps }) {
             sideOffset={4}
           >
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Min konto</DropdownMenuLabel>
+              <DropdownMenuLabel>My account</DropdownMenuLabel>
               <DropdownMenuItem render={<Link href="/account" />}>
                 <User className="size-4" />
-                Konto
+                Account
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -452,7 +471,7 @@ export function NavBarFooter({ data }: { data: UserAvatarProps }) {
                 }}
               >
                 <LogOut className="size-4" />
-                Log ud
+                Sign out
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

@@ -6,10 +6,14 @@ import { requirePermission } from "@/lib/dal"
 import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 import { NewProductDialog } from "./new-product-dialog"
 import { fetchData } from "@/lib/data/data-fetch"
+import {
+  DEFAULT_ORDER_BY,
+  DEFAULT_ORDER_DIR,
+} from "@/components/ui/data-table-sort"
 import { GetPaginatedResult } from "@vmaas/shared/types/data-table"
 import { Product } from "@prisma"
 
-const NO_READ_ACCESS = "Du har ikke adgang til produkter."
+const NO_READ_ACCESS = "You do not have access to products."
 
 async function ProductsTableLoader({
   searchParams,
@@ -19,9 +23,9 @@ async function ProductsTableLoader({
   const params = await searchParams
   const page = Number(params?.["page"] ?? "0")
   const pageSize = Number(params?.["size"] ?? "10")
-  const sortBy = (params?.["orderBy"] as string | undefined) ?? "createdAt"
-  const sortOrder = ((params?.["orderDir"] as string | undefined) ?? "asc") as
-    "asc" | "desc"
+  const sortBy = (params?.["orderBy"] as string | undefined) ?? DEFAULT_ORDER_BY
+  const sortOrder = ((params?.["orderDir"] as string | undefined) ??
+    DEFAULT_ORDER_DIR) as "asc" | "desc"
   const search = (params?.["q"] as string | undefined) ?? ""
   // Archived products stay out of the list unless the toolbar toggle asks for them.
   const includeArchived = params?.["archived"] === "1"

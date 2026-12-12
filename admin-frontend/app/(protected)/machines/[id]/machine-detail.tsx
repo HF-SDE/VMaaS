@@ -5,6 +5,7 @@ import { RoleGate } from "@/components/role-gate"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getSession, requirePermission } from "@/lib/dal"
+import { hasPermission } from "@/lib/permissions"
 import { formatDate } from "@/lib/utils"
 import { PERMISSIONS } from "@vmaas/shared/types/permissions"
 
@@ -47,6 +48,9 @@ export async function MachineDetailLoader({
   // never whether the destination is reachable.
   const session = await getSession()
   const isSuperAdmin = session?.user.isSuperAdmin === true
+  // Only decides whether "Edit slot" is offered; the backend re-checks
+  // `slot:manage` on every slot write.
+  const canManageSlots = hasPermission(session, PERMISSIONS.SLOT_MANAGE)
 
   // Together rather than one after the other: the slots belong to the same
   // machine and neither read depends on the other's answer.
@@ -131,7 +135,7 @@ export async function MachineDetailLoader({
               {machinesErrorMessage(slotsError.status)}
             </p>
           ) : (
-            <SlotsTable slots={slots} />
+            <SlotsTable slots={slots} canManageSlots={canManageSlots} />
           )}
         </TabsContent>
         <TabsContent value="preview">
@@ -150,14 +154,14 @@ export async function MachineDetailLoader({
                 label={machine.name}
                 status={STATUS_LABEL[machine.status]}
               >
-                <StockGrid slots={slots} />
+                <StockGrid slots={slots} canManageSlots={canManageSlots} />
               </VendingMachineSlim>
               <VendingMachine
                 className="hidden md:block"
                 label={machine.name}
                 status={STATUS_LABEL[machine.status]}
               >
-                <StockGrid slots={slots} />
+                <StockGrid slots={slots} canManageSlots={canManageSlots} />
               </VendingMachine>
             </>
           )}

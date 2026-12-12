@@ -33,7 +33,7 @@ export default function ForbiddenPage({
           <EmptyMedia variant="icon">
             <ShieldXIcon />
           </EmptyMedia>
-          <EmptyTitle>Adgang nægtet</EmptyTitle>
+          <EmptyTitle>Access denied</EmptyTitle>
 
           {/* Reads searchParams, so only the wording streams in — keeping the
               await out here would make the whole page dynamic. */}
@@ -47,7 +47,7 @@ export default function ForbiddenPage({
         </EmptyHeader>
 
         <EmptyContent>
-          <Button render={<Link href="/" />}>Tilbage til oversigten</Button>
+          <Button render={<Link href="/" />}>Back to dashboard</Button>
         </EmptyContent>
       </Empty>
     </div>

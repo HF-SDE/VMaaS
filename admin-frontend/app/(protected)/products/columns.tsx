@@ -70,9 +70,7 @@ export const productColumns: ColumnDef<DataTableFeatures, Product>[] = [
         >
           {row.original.name}
         </Link>
-        {row.original.archivedAt && (
-          <Badge variant="secondary">Arkiveret</Badge>
-        )}
+        {row.original.archivedAt && <Badge variant="secondary">Archived</Badge>}
       </div>
     ),
   },
@@ -117,7 +115,7 @@ export const productColumns: ColumnDef<DataTableFeatures, Product>[] = [
   },
 ]
 
-/** Column id → Danish label, for the column-visibility dropdown. */
+/** Column id → label, for the column-visibility dropdown. */
 export const productColumnNames: Record<string, string> = {
   name: "Name",
   price: "Price",

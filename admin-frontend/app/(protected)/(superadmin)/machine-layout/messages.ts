@@ -26,7 +26,7 @@ export function saveLayoutErrorMessage(status: number): string {
     case 403:
       return "Only super admins can change slot layouts."
     case 404:
-      return "This machine no longer exists, or it has been given to a tenant."
+      return "This machine no longer exists. It may have been deleted."
     case 422:
       return "A slot you removed still holds stock. Empty it in the machine's stock view first, then change the layout."
     default:
@@ -36,16 +36,21 @@ export function saveLayoutErrorMessage(status: number): string {
 
 /**
  * Wording for a refused publish. 422 is the machine's state, not the
- * request's shape: `HttpError` carries only a status (see `reason`/`status` in
+ * request's shape: either it has no slots, or a slot has no motor pin.
+ * `HttpError` carries only a status (see `reason`/`status` in
  * shared/lib/error-handling.ts, `reason` being just `response.statusText`),
- * so the server's 422 body naming the unwired slots never reaches this
- * function. The message below points at the slot inspector's own "Not wired"
- * note instead, which says the same thing and is already on the page.
+ * so the server's 422 body saying which never reaches this function.
+ * `hasSlots` tells the two apart instead: publishing is blocked while the
+ * layout has unsaved changes, so the slots on screen are the stored ones.
+ * The unwired case points at the slot inspector's own "Not wired" note,
+ * which names the slots and is already on the page.
  */
-export function publishErrorMessage(status: number): string {
+export function publishErrorMessage(status: number, hasSlots: boolean): string {
   switch (status) {
     case 422:
-      return 'Every slot needs at least one motor pin before the wiring can be published. Select a slot above — the ones missing pins show a red "Not wired" note.'
+      return hasSlots
+        ? 'Every slot needs at least one motor pin before the wiring can be published. Select a slot above — the ones missing pins show a red "Not wired" note.'
+        : "The machine has no slots yet. Draw at least one slot, give it a motor pin and save the layout before publishing."
     case 404:
       return "The machine or that version no longer exists."
     case 403:

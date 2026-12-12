@@ -9,6 +9,8 @@ import { MachineAlertLogs } from "./components/machine-alert-logs"
 import { SessionProvider } from "@/lib/session-provider"
 import { requirePermission } from "@/lib/dal"
 
+const NO_READ_ACCESS = "You do not have access to alerts."
+
 /**
  * `MachineAlertLogs` fetches from the browser, so `ProvideSession` is the
  * page's gate — the endpoint still re-checks `alert:read`, tenant membership
@@ -24,8 +26,9 @@ export default async function AlertLogsPage() {
             Every alert reported by your machines.
           </p>
         </div>
-        <Suspense fallback={<Loader />}>
-          <RoleGate perms={[PERMISSIONS.MACHINE_READ]}>
+        {/* Hiding one button must not redirect the whole page away. */}
+        <Suspense>
+          <RoleGate perms={[PERMISSIONS.MACHINE_READ]} performRedirect={false}>
             <Button
               nativeButton={false}
               render={<Link href="/machines">Go to machines</Link>}
@@ -35,7 +38,9 @@ export default async function AlertLogsPage() {
         </Suspense>
       </div>
       <Suspense fallback={<Loader />}>
-        <MachineAlertLogs />
+        <ProvideSession>
+          <MachineAlertLogs />
+        </ProvideSession>
       </Suspense>
     </div>
   )
@@ -44,7 +49,10 @@ export default async function AlertLogsPage() {
 async function ProvideSession({ children }: { children: React.ReactNode }) {
   // requirePermission, not getSession: it also enforces the onboarding and
   // billing gates, so a locked organization is sent to /billing/locked.
-  const session = await requirePermission(PERMISSIONS.ALERT_READ)
+  const session = await requirePermission(
+    PERMISSIONS.ALERT_READ,
+    NO_READ_ACCESS
+  )
 
   return <SessionProvider session={session}>{children}</SessionProvider>
 }

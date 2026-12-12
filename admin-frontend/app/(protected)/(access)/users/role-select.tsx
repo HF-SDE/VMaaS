@@ -1,8 +1,10 @@
 "use client"
 
+import { useState } from "react"
 import { MembersResponse } from "@/types/responses"
 import { TenantRole } from "./page"
 import { fetchData } from "@/lib/data/data-fetch"
+import { memberWriteErrorMessage } from "./messages"
 
 import {
   Select,
@@ -19,14 +21,25 @@ interface RoleSelectProps {
   member: MembersResponse
 }
 
+/**
+ * The member's role, saved as soon as another one is picked.
+ *
+ * Controlled, so a refused change can put the saved role back: left to itself
+ * the select would keep showing a role the member does not have.
+ */
 export function RoleSelect({ tenant_roles, member }: RoleSelectProps) {
-  async function handleRoleChange(roleId: string) {
-    const selectedRole = tenant_roles.find((role) => role.id === roleId)
+  const [roleId, setRoleId] = useState(member.role.id)
+
+  async function handleRoleChange(nextRoleId: string) {
+    const selectedRole = tenant_roles.find((role) => role.id === nextRoleId)
 
     if (!selectedRole) {
-      console.error("Selected role not found:", roleId)
+      console.error("Selected role not found:", nextRoleId)
       return
     }
+
+    const previousRoleId = roleId
+    setRoleId(nextRoleId)
 
     const [error] = await fetchData(
       `/api/tenants/members/${member.user.id}/role`,
@@ -36,7 +49,8 @@ export function RoleSelect({ tenant_roles, member }: RoleSelectProps) {
       }
     )
     if (error) {
-      toast.error("Failed to update role - status: " + error.status)
+      setRoleId(previousRoleId)
+      toast.error(memberWriteErrorMessage(error))
     } else {
       toast.success("Role updated successfully")
     }
@@ -45,7 +59,7 @@ export function RoleSelect({ tenant_roles, member }: RoleSelectProps) {
   return (
     <Select
       items={tenant_roles.map((role) => ({ value: role.id, label: role.name }))}
-      defaultValue={member.role.id}
+      value={roleId}
       onValueChange={(value) => value && handleRoleChange(value)}
     >
       <SelectTrigger

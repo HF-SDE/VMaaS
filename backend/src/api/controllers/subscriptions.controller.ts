@@ -77,7 +77,7 @@ export async function createCheckoutSessionController(req: Request, res: Respons
     const reason = error.reason;
     switch (reason) {
       case "ALREADY_SUBSCRIBED":
-        return res.status(409).json({ error: "This organization already has an active subscription." }).end();
+        return res.status(409).json({ error: "This organization already has a subscription." }).end();
       case "STRIPE_ERROR":
         return res.status(502).json({ error: "Could not reach Stripe. Please try again." }).end();
       case "UNKNOWN_ERROR":
