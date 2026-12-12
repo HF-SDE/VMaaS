@@ -400,6 +400,14 @@ namespace outbox
         return result;
     }
 
+    bool has_room()
+    {
+        if (!lock()) return false;
+        const bool room = file_size() + MAX_LINE <= MAX_BYTES;
+        unlock();
+        return room;
+    }
+
     bool peek(char *buf, size_t buf_len)
     {
         if (buf == nullptr || buf_len == 0) return false;
