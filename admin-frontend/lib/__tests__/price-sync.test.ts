@@ -140,6 +140,15 @@ describe("trackPriceSync", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
+  // A save that changed nothing a machine runs (a site's address, a setting
+  // set to the value it already had) answers `publish: []`; the form's own
+  // "saved" toast is all the user should see.
+  it("shows nothing when nothing needed sending", () => {
+    trackPriceSync([])
+    trackPriceSync(undefined)
+    Object.values(toast).forEach((fn) => expect(fn).not.toHaveBeenCalled())
+  })
+
   it("shows the offline warning as a warning toast", () => {
     trackPriceSync([outcome({ status: "offline" })])
     expect(toast.warning).toHaveBeenCalledWith(

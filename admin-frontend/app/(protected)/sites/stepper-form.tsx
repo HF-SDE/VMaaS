@@ -8,11 +8,13 @@ import { Check, Loader2, MapPin } from "lucide-react"
 import { toast } from "sonner"
 
 import { createSiteSchema } from "@vmaas/shared/schemas"
+import type { QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy"
 
 import {
   AddressSearch,
   type AddressSuggestion,
 } from "@/components/address-search"
+import { QueueFullPolicyField } from "@/components/queue-full-policy-select"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -22,6 +24,11 @@ import {
 } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  QUEUE_FULL_POLICY_LABEL,
+  QUEUE_FULL_POLICY_TITLE,
+  inheritOptionLabel,
+} from "@/lib/queue-full-policy"
 import { TextField, type SiteFormValues } from "./form"
 
 /** MapLibre is a large dependency, and most visits to a sites page never open
@@ -67,6 +74,7 @@ const STEPS = [
     label: "Address",
     fields: ["addressLine1", "postalCode", "city", "countryCode"],
   },
+  { value: "settings", label: "Settings", fields: ["queueFullPolicy"] },
   { value: "confirm", label: "Confirm", fields: [] },
 ] as const satisfies readonly {
   value: string
@@ -177,6 +185,10 @@ type SiteStepperFormProps = {
   /** Includes `latitude` / `longitude`, so editing a site that already has a
    *  position opens the map on it rather than on an empty state. */
   defaultValues: SiteFormValues
+  /** The organization's queue-full policy, which the site follows while its
+   *  own is `null`; `null` here when it could not be read, and the inherit
+   *  option then names the level without its value. */
+  inheritedPolicy: QueueFullPolicy | null
   submitLabel: string
   onCancel: () => void
   /** Resolves to an error message to show, or null when the write succeeded. */
@@ -184,15 +196,15 @@ type SiteStepperFormProps = {
 }
 
 /**
- * The site fields, split across four tabs used as a stepper: the required
- * general info, then optional contact details, then the address, then a
- * summary to confirm.
+ * The site fields, split across five tabs used as a stepper: the required
+ * general info, then optional contact details, the address and the site's
+ * settings, then a summary to confirm.
  *
  * It owns validation, the step locking and the submitting state but not what
  * submitting *does* — the caller passes that in, so one stepper serves both the
  * new-site dialog and the edit dialog on a site's page.
  *
- * All four panels stay mounted so a half-typed field, the address search's own
+ * All five panels stay mounted so a half-typed field, the address search's own
  * query and the scroll position survive stepping back and forth; only the map
  * is rendered conditionally, because a MapLibre canvas in a `display: none`
  * panel initialises at zero size.
@@ -203,12 +215,19 @@ type SiteStepperFormProps = {
  */
 export function SiteStepperForm({
   defaultValues,
+  inheritedPolicy,
   submitLabel,
   onCancel,
   onSubmit,
 }: SiteStepperFormProps) {
   const [step, setStep] = useState(0)
-  const addressSearchId = `a${useId().replace(/[^a-zA-Z0-9]/g, "")}`
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "")
+  const addressSearchId = `a${uid}`
+  const policyId = `p${uid}`
+  const inherit = {
+    label: inheritOptionLabel("organization", inheritedPolicy),
+    policy: inheritedPolicy,
+  }
 
   const form = useForm({
     defaultValues,
@@ -300,6 +319,9 @@ export function SiteStepperForm({
           )
           const pinLabel = values.name.trim() || address
           const location = locationOf(values)
+          const policy = values.queueFullPolicy
+            ? QUEUE_FULL_POLICY_LABEL[values.queueFullPolicy]
+            : inherit.label
 
           return (
             <Tabs
@@ -337,7 +359,7 @@ export function SiteStepperForm({
                         index + 1
                       )}
                     </span>
-                    {/* Below this the strip is numbers only — four labels do
+                    {/* Below this the strip is numbers only — five labels do
                         not fit, and a truncated "Gen…" helps nobody. */}
                     <span className="hidden truncate @md/stepper:inline">
                       {s.label}
@@ -488,6 +510,27 @@ export function SiteStepperForm({
                 </FieldGroup>
               </TabsContent>
 
+              <TabsContent value="settings" keepMounted>
+                <FieldGroup>
+                  <FieldDescription>
+                    How the machines at this site behave. Optional: a site
+                    follows the organization&apos;s settings until you choose
+                    otherwise, and a machine can still override the site.
+                  </FieldDescription>
+                  <form.Field name="queueFullPolicy">
+                    {(field) => (
+                      <QueueFullPolicyField
+                        id={policyId}
+                        value={field.state.value ?? null}
+                        onValueChange={(value) => field.handleChange(value)}
+                        inherit={inherit}
+                        errors={field.state.meta.errors}
+                      />
+                    )}
+                  </form.Field>
+                </FieldGroup>
+              </TabsContent>
+
               <TabsContent value="confirm" keepMounted>
                 <div className="flex flex-col gap-4">
                   {location && current === LAST_STEP ? (
@@ -508,6 +551,10 @@ export function SiteStepperForm({
                     <SummaryRow label="Name" value={values.name.trim()} />
                     <SummaryRow label="Contact" value={contact} />
                     <SummaryRow label="Address" value={address} />
+                    <SummaryRow
+                      label={QUEUE_FULL_POLICY_TITLE}
+                      value={policy}
+                    />
                   </div>
                 </div>
               </TabsContent>

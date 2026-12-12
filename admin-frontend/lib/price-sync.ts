@@ -4,17 +4,22 @@ import type { WsConfigurationResultMessage } from "@vmaas/shared/schemas"
 import type { PricePublishOutcome } from "@vmaas/shared/types/configuration"
 
 /**
- * Tells the user whether a price or stock change reached the machine.
+ * Tells the user whether a change reached the machine: a price, a stock count,
+ * or a setting such as the queue-full policy (organization, site or machine).
+ * Named for prices, which came first; the wording the user reads says "the
+ * update" so it fits all of them.
  *
- * The slot and product endpoints answer with `publish`, one outcome per
- * machine. An offline machine gets a warning: it picks the price up when it
- * next connects. For an online one a loading toast waits for the machine's
- * `configuration.result` over the websocket and turns green or red; no answer
- * within PRICE_SYNC_TIMEOUT_MS is red too. The backend raises the matching
- * alert on its own, so this is only what the user sees now.
+ * Every endpoint that publishes a new configuration answers with `publish`,
+ * one outcome per machine. An offline machine gets a warning: it picks the
+ * update up when it next connects. For an online one a loading toast waits for
+ * the machine's `configuration.result` over the websocket and turns green or
+ * red; no answer within PRICE_SYNC_TIMEOUT_MS is red too. The backend raises
+ * the matching alert on its own, so this is only what the user sees now. An
+ * empty `publish` means nothing needed sending, and shows nothing.
  *
- * Module-level on purpose: the form that saved the price closes straight away,
- * so the tracking has to outlive it. PriceSyncListener feeds it the results.
+ * Module-level on purpose: the form that saved the change closes straight
+ * away, so the tracking has to outlive it. PriceSyncListener feeds it the
+ * results.
  */
 
 /** Matches the backend's PRICE_RESULT_TIMEOUT_MS. */

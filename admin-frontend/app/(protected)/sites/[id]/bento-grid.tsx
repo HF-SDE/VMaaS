@@ -2,7 +2,7 @@ import { ContactsCard } from "./cards/contacts-card"
 import { GeneralCard } from "./cards/general-card"
 import { LocationCard } from "./cards/location-card"
 import { MachineCountCard } from "./cards/machine-count-card"
-import { PlaceholderCard } from "./cards/placeholder-card"
+import { QueueFullPolicyCard } from "./cards/queue-full-policy-card"
 // Type-only: `../form` is a client module, and these never cross as values.
 import type { SiteDetail } from "../form"
 
@@ -64,7 +64,11 @@ export default function BentoGrid({
         contactPhone={site.contactPhone}
         className="min-h-40 lg:col-span-2"
       />
-      <PlaceholderCard className="col-span-1 min-h-40" />
+      <QueueFullPolicyCard
+        own={site.queueFullPolicy}
+        inherited={site.inheritedQueueFullPolicy}
+        className="col-span-1 min-h-40"
+      />
     </div>
   )
 }

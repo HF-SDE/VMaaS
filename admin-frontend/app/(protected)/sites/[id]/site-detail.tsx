@@ -77,6 +77,7 @@ export async function SiteDetailLoader({
     contactEmail: site.contactEmail ?? "",
     latitude: hasPin ? latitude : null,
     longitude: hasPin ? longitude : null,
+    queueFullPolicy: site.queueFullPolicy,
   }
 
   return (
@@ -105,6 +106,7 @@ export async function SiteDetailLoader({
               id={site.id}
               name={site.name}
               defaultValues={formValues}
+              inheritedPolicy={site.inheritedQueueFullPolicy}
               canDelete={site.canDelete}
             />
           </RoleGate>
