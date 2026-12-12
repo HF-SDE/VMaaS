@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
 
+import { queueFullPolicySchema } from "./queue-full-policy";
+
 const CONTACT_EMAIL_MESSAGE = { message: "contact email must be an email address" };
 const COUNTRY_CODE_MESSAGE = { message: "country code must be two letters, e.g. DK" };
 
@@ -51,6 +53,14 @@ function optionalCoordinate(limit: number, label: string) {
     .optional();
 }
 
+/**
+ * The site's own "when the sales queue is full" policy. `null` (or, on create,
+ * leaving the key out) means the site inherits the organization's value; on
+ * update, an omitted key leaves the stored value alone and `null` clears it
+ * back to inheriting.
+ */
+const siteQueueFullPolicy = queueFullPolicySchema.nullable().optional();
+
 /** Reported against `latitude` so the issue lands on a field a form can show,
  *  rather than at the root where a field-keyed UI would drop it. */
 const COORDINATE_PAIR_MESSAGE = {
@@ -85,6 +95,7 @@ export const createSiteSchema = z.object({
       contactEmail: optionalText().pipe(z.email(CONTACT_EMAIL_MESSAGE).optional()),
       latitude: optionalCoordinate(90, "latitude"),
       longitude: optionalCoordinate(180, "longitude"),
+      queueFullPolicy: siteQueueFullPolicy,
     })
     .refine(hasCompleteCoordinates, COORDINATE_PAIR_MESSAGE),
 });
@@ -119,7 +130,10 @@ export const updateSiteSchema = z.object({
       contactEmail: updatableText().pipe(z.email(CONTACT_EMAIL_MESSAGE).nullable().optional()),
       latitude: optionalCoordinate(90, "latitude"),
       longitude: optionalCoordinate(180, "longitude"),
+      queueFullPolicy: siteQueueFullPolicy,
     })
+    // `null` counts as a field here: `{ queueFullPolicy: null }` is a real
+    // write (back to inheriting), not an empty body.
     .refine((body) => Object.values(body).some((value) => value !== undefined), {
       message: "at least one field is required",
     })

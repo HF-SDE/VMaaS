@@ -1,19 +1,28 @@
 import { STEPS_PER_VEND_MAX, STEPS_PER_VEND_MIN } from "@vmaas/shared/lib/gpio";
+import { resolveQueueFullPolicy } from "@vmaas/shared/lib/queue-full-policy";
+import type { QueueFullPolicy } from "@vmaas/shared/types/queue-full-policy";
 
 /**
  * Builds the JSON a machine fetches from `GET /api/device/configuration`.
  *
- * The shape is not ours to choose: `Main-Controller/src/prices.cpp` already
- * parses it out of `/storage/prices.json`, which its own header describes as
- * "a cache of MachineConfiguration.payload". `wiring` is shaped as
- * Motorcontrol's own config.json so Main-Controller forwards it without
- * translating between two schemas.
+ * The shape is not ours to choose: Main-Controller keeps the fetched payload
+ * as its cache of MachineConfiguration.payload and reads `prices`, `stock`
+ * and `settings` out of it. `wiring` is shaped as Motorcontrol's own
+ * config.json so Main-Controller forwards it without translating between two
+ * schemas.
  *
  * Pure on purpose: the payload is the contract with two firmwares, and a
  * function over plain rows can be tested exhaustively without a database.
  *
  * `wiring.motor` carries the machine's `stepsPerVend`, which the device's
  * parser requires; a change to it is therefore wiring drift.
+ *
+ * Everything in the payload is owned by the backend. The machine's coin
+ * calibration (pulse values, currency, timeouts) is not: the machine keeps it
+ * in a file of its own (cash.json) and the payload has no `cash` block.
+ * Versions stored before that may still hold `cash: {}`; readers of stored
+ * payloads ignore it, and a new version never carries it forward (see
+ * storedLayout()).
  */
 
 /** Motorcontrol's slot table schema version. v1's scalar `pin` is gone. */
@@ -45,12 +54,31 @@ export type StockBlock = {
   slots: { slot: number; quantity: number; countedAt: string | null }[];
 };
 
+/**
+ * The `settings` block: the machine's general settings, owned by the backend
+ * and replaced whole by the machine on every publish. Each field is the
+ * effective value for this machine, already resolved through its site and
+ * tenant, so the machine never has to know where a value came from.
+ *
+ * - `queueFullPolicy`: what the machine does when its queue of unsent sales
+ *   is full, exactly `"keep_selling"` or `"stop_selling"`.
+ *
+ * A new setting goes here and in buildSettings().
+ */
+export type MachineSettings = { queueFullPolicy: QueueFullPolicy };
+
 export type ConfigurationPayload = {
-  cash: Record<string, unknown>;
   prices: { slot: number; priceMinor: number }[];
   wiring: { version: typeof WIRING_SCHEMA_VERSION; motor: WiringMotor; slots: WiringSlot[] };
   /** Added at publish time from the live slots; absent from buildConfigurationPayload()'s result. */
   stock?: StockBlock;
+  /**
+   * Added at publish time from the live values, rollbacks included: they are
+   * the owner's current choices, not part of a reviewed layout. Absent from
+   * buildConfigurationPayload()'s result and from versions published before
+   * the block existed.
+   */
+  settings?: MachineSettings;
 };
 
 /** Major units to minor, as the firmware counts coins in minor units. */
@@ -122,11 +150,23 @@ export function buildStock(
   };
 }
 
-export function buildConfigurationPayload(
-  slots: PayloadSlot[],
-  cash: Record<string, unknown>,
-  motor: WiringMotor,
-): ConfigurationPayload {
+/** One level's own values, `null`/`undefined` meaning "inherit". */
+export type SettingsLevel = { queueFullPolicy?: QueueFullPolicy | null } | null | undefined;
+
+/**
+ * The `settings` block for a machine, from its own values and the two levels
+ * it inherits from: the nearest level with a value wins (machine, site,
+ * tenant; see resolveQueueFullPolicy). Every key is always present, defaults
+ * included, so the machine is told each setting rather than left to assume
+ * one.
+ */
+export function buildSettings(machine: SettingsLevel, site: SettingsLevel, tenant: SettingsLevel): MachineSettings {
+  return {
+    queueFullPolicy: resolveQueueFullPolicy(machine?.queueFullPolicy, site?.queueFullPolicy, tenant?.queueFullPolicy),
+  };
+}
+
+export function buildConfigurationPayload(slots: PayloadSlot[], motor: WiringMotor): ConfigurationPayload {
   if (
     !Number.isInteger(motor.stepsPerVend) ||
     motor.stepsPerVend < STEPS_PER_VEND_MIN ||
@@ -140,7 +180,6 @@ export function buildConfigurationPayload(
   const ordered = [...slots].sort((a, b) => a.slotNumber - b.slotNumber);
 
   return {
-    cash,
     prices: buildPrices(ordered),
     wiring: {
       version: WIRING_SCHEMA_VERSION,
@@ -151,6 +190,24 @@ export function buildConfigurationPayload(
       })),
     },
   };
+}
+
+/**
+ * The reviewed part of a stored version, its `prices` and `wiring`: what a
+ * rollback restores, and where a slot-state publish takes the wiring from.
+ * Nothing else is carried into a new version: `stock` and `settings` are
+ * always rebuilt from the live rows, and a `cash: {}` left in a version
+ * stored before the payload dropped that block must not come back.
+ *
+ * A block the stored version lacks stays absent rather than becoming
+ * `undefined`, so the result serialises to exactly the blocks it has.
+ */
+export function storedLayout(stored: unknown): Pick<ConfigurationPayload, "prices" | "wiring"> {
+  const source = (stored !== null && typeof stored === "object" ? stored : {}) as Partial<ConfigurationPayload>;
+  const layout: Partial<ConfigurationPayload> = {};
+  if (source.prices !== undefined) layout.prices = source.prices;
+  if (source.wiring !== undefined) layout.wiring = source.wiring;
+  return layout as Pick<ConfigurationPayload, "prices" | "wiring">;
 }
 
 /**
@@ -176,10 +233,12 @@ function canonicalJson(value: unknown): string {
 /**
  * What differs between the machine's current rows and what was last published.
  *
- * The two blocks are compared separately because they move for different
+ * The blocks are compared separately because they move for different
  * reasons: `prices` changes when a tenant edits a slot price in their own UI,
- * while `wiring` changes only in the layout editor. Reporting one boolean would
- * make a price edit look like an unpublished rewiring.
+ * `wiring` changes only in the layout editor, `stock` with sales and counts,
+ * and `settings` when the owner changes a setting of the machine, its site or
+ * the organization. Reporting one boolean would make a price edit look like
+ * an unpublished rewiring.
  *
  * Compared on canonical JSON (keys sorted recursively), not the raw JSON text:
  * jsonb does not preserve key order, so a payload read back from the database
@@ -190,21 +249,27 @@ function canonicalJson(value: unknown): string {
  * `priceMinor`) happens to already match the builder's, so nobody should "fix"
  * prices separately from wiring.
  *
+ * Keys outside the four blocks are ignored, so a stored version that still
+ * holds the old `cash: {}` compares like one without it.
+ *
  * @returns `true` for a block that DIFFERS.
  */
 export function comparePayloads(
   current: ConfigurationPayload,
   published: unknown,
-): { wiring: boolean; prices: boolean; stock: boolean } {
+): { wiring: boolean; prices: boolean; stock: boolean; settings: boolean } {
   const stored = published as Partial<ConfigurationPayload> | null;
 
   if (stored === null || typeof stored !== "object") {
-    return { wiring: true, prices: true, stock: true };
+    return { wiring: true, prices: true, stock: true, settings: true };
   }
 
   return {
     wiring: stored.wiring === undefined || canonicalJson(current.wiring) !== canonicalJson(stored.wiring),
     prices: stored.prices === undefined || canonicalJson(current.prices) !== canonicalJson(stored.prices),
     stock: stored.stock === undefined || canonicalJson(current.stock) !== canonicalJson(stored.stock),
+    // A version published before the block existed has no `settings`: that
+    // machine has never been told its settings, so it counts as changed.
+    settings: stored.settings === undefined || canonicalJson(current.settings) !== canonicalJson(stored.settings),
   };
 }

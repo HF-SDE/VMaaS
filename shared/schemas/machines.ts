@@ -10,6 +10,7 @@ import {
   STEPS_PER_VEND_MIN,
 } from "../lib/gpio";
 import { findFloatingSlots, hasOverlappingSlots } from "../lib/slot-layout";
+import { queueFullPolicySchema } from "./queue-full-policy";
 
 /** The wording a form shows when the site picker was left empty: a blank picker
  *  sends `""`, which fails the uuid check, so this is what the user reads. */
@@ -35,13 +36,17 @@ export const createMachineSchema = z.object({
 });
 
 /**
- * The edit form's validator. Unlike `updateMachineSchema.shape.body` both fields
- * are required: the form always sends both, so a name and a site is what the
- * user should actually be held to.
+ * The edit form's validator. Unlike `updateMachineSchema.shape.body` every
+ * field is required: the form always sends all three, so a name and a site is
+ * what the user should actually be held to.
+ *
+ * `queueFullPolicy` is required but nullable: the form always sends it, and
+ * `null` is the "use the site's setting" choice, not a missing answer.
  */
 export const machineFormSchema = z.object({
   name: z.string().trim().min(1, { message: "name is required" }),
   siteId: z.uuid(SITE_ID_MESSAGE),
+  queueFullPolicy: queueFullPolicySchema.nullable(),
 });
 
 /** Shared by every `/:id` route, so a malformed id is a 400 rather than a
@@ -81,12 +86,16 @@ export const getMachineSchema = z.object({
 });
 
 /**
- * Both fields are optional so the form can send only what changed, but an
+ * Every field is optional so the form can send only what changed, but an
  * entirely empty body is rejected — it would be a write that silently does
  * nothing while answering 200.
  *
  * `siteId` takes no `null`, unlike the nullable columns on `Site`: moving a
  * machine means naming another site, never clearing the one it stands at.
+ *
+ * `queueFullPolicy` does take `null`, which clears the machine's own value so
+ * it follows its site's (or the organization's) again. A `null` is a write,
+ * so a body holding nothing but `queueFullPolicy: null` passes the refine.
  */
 export const updateMachineSchema = z.object({
   params: machineIdParamsSchema.shape.params,
@@ -94,9 +103,10 @@ export const updateMachineSchema = z.object({
     .object({
       name: z.string().trim().min(1, { message: "name is required" }).optional(),
       siteId: z.uuid(SITE_ID_MESSAGE).optional(),
+      queueFullPolicy: queueFullPolicySchema.nullable().optional(),
     })
-    .refine((body) => body.name !== undefined || body.siteId !== undefined, {
-      message: "at least one of name or site is required",
+    .refine((body) => body.name !== undefined || body.siteId !== undefined || body.queueFullPolicy !== undefined, {
+      message: "at least one of name, site or queueFullPolicy is required",
     }),
 });
 

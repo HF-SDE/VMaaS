@@ -1,8 +1,12 @@
 import { requireAuth, requirePermission, requireTenant } from "@/api/middleware/auth";
+import { requireSubscription } from "@/api/middleware/require-subscription";
+import { validate } from "@/api/middleware/validate";
 import { PERMISSIONS } from "@/lib/rbac";
 
+import { updateTenantSettingsSchema } from "@vmaas/shared/schemas";
 import { Router } from "express";
 
+import { getTenantSettingsController, updateTenantSettingsController } from "../controllers/tenant-settings.controller";
 import {
   createRoleController,
   createTenantController,
@@ -33,6 +37,27 @@ tenantsRouter.get(
   getMembersPageController,
 );
 tenantsRouter.get("/roles", requireTenant, requirePermission(PERMISSIONS.ROLE_VIEW), getRolesController);
+
+// The organization's settings. Behind the paywall, unlike the membership
+// routes here: a setting that changes what machines do is a machine feature,
+// and the site and machine levels of the same setting are paywalled too.
+// Reading takes `tenant:view` (every default role); changing it takes
+// `tenant:manage` (the owner).
+tenantsRouter.get(
+  "/settings",
+  requireTenant,
+  requireSubscription,
+  requirePermission(PERMISSIONS.TENANT_VIEW),
+  getTenantSettingsController,
+);
+tenantsRouter.patch(
+  "/settings",
+  requireTenant,
+  requireSubscription,
+  requirePermission(PERMISSIONS.TENANT_MANAGE),
+  validate(updateTenantSettingsSchema),
+  updateTenantSettingsController,
+);
 
 // Invitation endpoints take `requireAuth` only — deliberately not
 // `requireTenant`. The user reading or accepting an invitation is by definition
