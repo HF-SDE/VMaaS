@@ -86,7 +86,7 @@ export function ProductForm({
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value)}
                   aria-invalid={isInvalid}
-                  placeholder="Fx. Sol over sundet"
+                  placeholder="e.g. Sparkling water"
                   autoComplete="off"
                 />
                 {isInvalid && <FieldError errors={field.state.meta.errors} />}
@@ -104,6 +104,7 @@ export function ProductForm({
                 <FieldLabel htmlFor={field.name}>Price*</FieldLabel>
                 <Input
                   type="number"
+                  step="0.01"
                   id={field.name}
                   name={field.name}
                   value={field.state.value || ""}
@@ -201,7 +202,7 @@ export function EditProductForm({
   return (
     <ProductForm
       defaultValues={defaultValues}
-      submitLabel="Gem ændringer"
+      submitLabel="Save changes"
       onCancel={onCancel}
       onSubmit={async (values) => {
         const [error, product] = await fetchData<

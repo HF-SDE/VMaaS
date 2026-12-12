@@ -1,6 +1,10 @@
 import Link from "next/link"
 import { GalleryVerticalEnd } from "lucide-react"
 
+import { Toaster } from "@/components/ui/sonner"
+
+import { SignOutButton } from "./sign-out-button"
+
 /**
  * Shell for every step between signing in and reaching the application:
  * onboarding, the organization selector and the billing pages.
@@ -10,7 +14,8 @@ import { GalleryVerticalEnd } from "lucide-react"
  * them there would be circular.
  *
  * Like `(protected)/layout.tsx`, it performs no auth read of its own: each page
- * guards itself, so the shell stays static.
+ * guards itself, so the shell stays static. It carries the same `Toaster`,
+ * though — every step here reports its failures as toasts.
  */
 export default function OnboardingLayout({
   children,
@@ -29,6 +34,8 @@ export default function OnboardingLayout({
         VMaaS
       </Link>
       <div className="w-full max-w-md">{children}</div>
+      <SignOutButton />
+      <Toaster />
     </div>
   )
 }

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { publish, commandFindMany, machineFindFirst } = vi.hoisted(() => ({
+const { publish, commandFindMany, machineFindFirst, activationFindFirst } = vi.hoisted(() => ({
   publish: vi.fn(),
   commandFindMany: vi.fn(),
   machineFindFirst: vi.fn(),
+  activationFindFirst: vi.fn(),
 }));
 
 vi.mock("@/mqtt/client", () => ({ publishToBroker: publish }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     machineCommand: { findMany: commandFindMany },
     machine: { findFirst: machineFindFirst },
+    machineActivation: { findFirst: activationFindFirst },
   },
 }));
 
@@ -26,6 +28,7 @@ beforeEach(() => {
   publish.mockReset();
   commandFindMany.mockReset();
   machineFindFirst.mockReset();
+  activationFindFirst.mockReset().mockResolvedValue({ siteId: MACHINE.siteId });
 });
 
 describe("publishCommand", () => {
@@ -34,6 +37,30 @@ describe("publishCommand", () => {
   // subscription, and `parseTopic` refuses every wildcard — which is what the
   // ACL is built on.
   it("addresses the machine's own commands topic, with no per-command segment", async () => {
+    await publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1");
+
+    const [topic] = publish.mock.calls[0];
+    expect(topic).toBe(`v1/${MACHINE.tenantId}/${MACHINE.siteId}/${MACHINE.id}/commands`);
+  });
+
+  // The machine stores the prefix it was given at activation and never
+  // rebuilds it, so after a move it still listens under the old site.
+  it("addresses the site the machine was activated at, not the one it has moved to", async () => {
+    activationFindFirst.mockResolvedValue({ siteId: "88888888-8888-4888-8888-888888888888" });
+
+    await publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1");
+
+    const [topic] = publish.mock.calls[0];
+    expect(topic).toBe(`v1/${MACHINE.tenantId}/88888888-8888-4888-8888-888888888888/${MACHINE.id}/commands`);
+    expect(activationFindFirst.mock.calls[0][0]).toMatchObject({
+      where: { machineId: MACHINE.id, usedAt: { not: null } },
+      orderBy: { usedAt: "desc" },
+    });
+  });
+
+  it("falls back to the current site for a machine never activated", async () => {
+    activationFindFirst.mockResolvedValue(null);
+
     await publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1");
 
     const [topic] = publish.mock.calls[0];
@@ -61,7 +88,18 @@ describe("publishCommand", () => {
   it("swallows a broker failure rather than throwing", async () => {
     publish.mockRejectedValue(new Error("broker down"));
 
-    await expect(publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1")).resolves.toBeUndefined();
+    await expect(
+      publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("swallows a failed activation lookup rather than throwing", async () => {
+    activationFindFirst.mockRejectedValue(new Error("connection refused"));
+
+    await expect(
+      publishCommand(MACHINE, { type: "apply_configuration", version: 4 }, "cfg-1"),
+    ).resolves.toBeUndefined();
+    expect(publish).not.toHaveBeenCalled();
   });
 });
 

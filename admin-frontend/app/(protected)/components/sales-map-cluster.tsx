@@ -171,7 +171,7 @@ export function SalesMapCluster({ sales, className }: SalesMapClusterProps) {
           >
             <div className="space-y-0.5 text-xs">
               <p className="text-sm font-medium">
-                {selected.properties.productName ?? "Deleted product"}
+                {selected.properties.productName ?? "No product"}
               </p>
               <p className="tabular-nums">
                 {formatPrice(selected.properties.price)}

@@ -140,6 +140,10 @@ turns amber and keys are inert until the machine has an answer, which takes up t
 
 ## Step 3: Everyday use
 
+A machine that has never been activated asks for its eight-digit **setup code**
+first, right after `WiFi connected`. Type the code from the admin app — see
+[Activation: entering the setup code](../user-guide/at-the-machine.md#activation-entering-the-setup-code).
+
 Once the machine has a network it shows the sales prompt and waits for a slot
 number.
 
@@ -150,7 +154,7 @@ number.
 | Key | In the sales loop |
 | --- | --- |
 | `0`–`9` | Append a digit. Two digits at most; a third shifts the first one out, so `1` `2` `3` leaves `23`. A leading zero is kept, so `0` `7` confirms as slot 7. |
-| `*` | Delete the last digit. On an empty entry, cancel. |
+| `*` | Delete the last digit. On an empty entry, cancel — or, on a machine with a service door code, start door-code entry ([Opening the front door](../user-guide/at-the-machine.md#opening-the-front-door)). |
 | `#` | Confirm the slot. On an empty entry, cancel. |
 | nothing for 10 s | A half-typed entry is discarded on its own. |
 

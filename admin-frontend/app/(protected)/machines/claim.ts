@@ -18,12 +18,14 @@ export function claimErrorMessage(status: number): string {
   switch (status) {
     case 401:
       return "Your session has expired. Sign in again."
+    case 402:
+      return "This organization does not have an active subscription."
     case 403:
       return "You do not have permission to change machines."
     case 404:
       // The endpoint answers 404 both for a serial number no machine carries
-      // and for a site that does not belong to this tenant, and HttpError
-      // carries no body to tell them apart. Naming only the likelier one would
+      // and for a site that does not belong to this tenant, and the status
+      // alone cannot tell them apart. Naming only the likelier one would
       // send someone hunting a correct serial number.
       return "No machine has that serial number, or the site no longer exists."
     case 409:
@@ -31,16 +33,13 @@ export function claimErrorMessage(status: number): string {
     case 400:
       return "Check the fields and try again."
     default:
-      // Any other 5xx: nginx sits in front of the backend and answers 502, 503
-      // and 504 of its own. The caller cannot filter those out - clientFetch
-      // puts response.statusText in `reason`, which is prose rather than a
-      // symbol and empty over HTTP/2 - so a gateway blip must not become an
-      // unhandled rejection inside the dialog.
-      if (status >= 500) {
-        // The backend already logged the cause; the dialog only needs something to show.
-        return "An unexpected error occurred. Please try again."
-      }
-      throw new Error(`Unexpected error - status: ${status}`)
+      // Any 5xx, and anything else: nginx sits in front of the backend and
+      // answers 502, 503 and 504 of its own. The caller cannot filter those out
+      // - clientFetch puts response.statusText in `reason`, which is prose
+      // rather than a symbol and empty over HTTP/2 - so a gateway blip, or any
+      // status missing from this list, must not become an unhandled rejection
+      // inside the dialog. The backend already logged the cause.
+      return "An unexpected error occurred. Please try again."
   }
 }
 

@@ -25,9 +25,18 @@ describe("authorizeTopic", () => {
     expect(authorizeTopic(acme, "publish", `${foreign}/command-results/cmd-1`)).toBe(false);
   });
 
-  it("denies publishing to another site under the same tenant", () => {
-    const foreign = buildTopicPrefix(otherSite);
-    expect(authorizeTopic(acme, "publish", `${foreign}/command-results/cmd-1`)).toBe(false);
+  // The machine keeps the prefix it was activated with, so after a move to
+  // another site its topics still carry the old site. Refusing them would have
+  // EMQX disconnect it on every reconnect.
+  it("allows its own topics under the site it was activated at, after a move", () => {
+    const activatedAt = buildTopicPrefix(otherSite);
+    expect(authorizeTopic(acme, "publish", `${activatedAt}/command-results/cmd-1`)).toBe(true);
+    expect(authorizeTopic(acme, "subscribe", `${activatedAt}/commands`)).toBe(true);
+  });
+
+  it("denies another machine's topics even under the machine's own site", () => {
+    const foreign = buildTopicPrefix({ ...otherMachine, siteId: acme.siteId });
+    expect(authorizeTopic(acme, "subscribe", `${foreign}/commands`)).toBe(false);
   });
 
   it("denies publishing to another machine at the same site", () => {

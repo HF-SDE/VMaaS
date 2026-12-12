@@ -105,9 +105,10 @@ export function resolveUserAccess(session: Session | null): UserAccess {
   }
 
   // A platform superuser sees every tenant, so their active one is usually
-  // somebody else's organization and `isOwner` is false — the paywall would
-  // send them to the locked page, a dead end, for a bill that is not theirs.
-  // The backend's requireSubscription lets them through for the same reason.
+  // somebody else's organization. The backend counts them as its owner
+  // (`isTenantOwner` in rbac.ts), so the paywall would send them to /billing to
+  // pay a bill that is not theirs. The backend's requireSubscription lets them
+  // through for the same reason.
   // Note the position: after the tenant is settled, so a superadmin with no
   // organization still goes through onboarding rather than into a tenant-less
   // application.

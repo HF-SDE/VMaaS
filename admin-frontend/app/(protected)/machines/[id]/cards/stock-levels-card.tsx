@@ -131,7 +131,7 @@ export function StockLevelsCard({ kpi }: { kpi: MachineKpi }) {
         </div>
         <div className="text-muted-foreground">
           {slots === 0
-            ? "Add slots to track stock"
+            ? "Slots are set up by the platform administrator"
             : emptySlots === 0
               ? `All ${slots} slots stocked`
               : `${emptySlots} of ${slots} slots empty`}

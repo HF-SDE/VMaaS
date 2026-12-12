@@ -214,7 +214,7 @@ export async function deleteProductController(req: Request, res: Response) {
     const reason = error.reason;
     switch (reason) {
       case "PRODUCT_IN_USE":
-        return res.status(409).json({ error: "Product is used by one or more slots" }).end();
+        return res.status(409).json({ error: "Product is used by one or more slots or sales" }).end();
       case "PRODUCT_NOT_FOUND":
         return res.status(404).json({ error: "Product not found" }).end();
       case "PRODUCT_REFERENCED":

@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { isTenantMember } from "@/lib/rbac";
+import { type PermissionKey, getUserPermissions, isTenantMember } from "@/lib/rbac";
 import { broadcast, register, send, unregister } from "@/lib/ws/registry";
 
 import { fromNodeHeaders } from "better-auth/node";
@@ -27,12 +27,16 @@ const alive = new WeakSet<WebSocket>();
 const wss = new WebSocketServer({ noServer: true });
 
 /**
- * Resolves who is connecting and which tenant the socket may see, or null when
- * the request should be rejected. Mirrors the `requireAuth` + `requireTenant`
- * middleware pair, which cannot be reused here because an upgrade is not an
- * Express request.
+ * Resolves who is connecting, which tenant the socket may see and what the user
+ * may do there, or null when the request should be rejected. Mirrors the
+ * `requireAuth` + `requireTenant` middleware pair, which cannot be reused here
+ * because an upgrade is not an Express request. The permissions decide which
+ * events reach the socket (see registry.ts); like the membership, they are read
+ * once, so a role change applies from the next connection.
  */
-async function authorize(req: IncomingMessage): Promise<string | null> {
+async function authorize(
+  req: IncomingMessage,
+): Promise<{ tenantId: string; permissions: ReadonlySet<PermissionKey> } | null> {
   const origin = req.headers.origin;
   if (!origin || !config.FRONTEND_URL.includes(origin)) return null;
 
@@ -46,7 +50,7 @@ async function authorize(req: IncomingMessage): Promise<string | null> {
 
   if (!(await isTenantMember(session.user.id, tenantId))) return null;
 
-  return tenantId;
+  return { tenantId, permissions: await getUserPermissions(session.user.id, tenantId) };
 }
 
 /**
@@ -61,15 +65,16 @@ export function attachWebSocketServer(server: Server) {
     // Nothing is written to the socket before this resolves, so an unauthorised
     // client never reaches the `connection` handler.
     void authorize(req)
-      .then((tenantId) => {
-        if (!tenantId) {
+      .then((authorized) => {
+        if (!authorized) {
           socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
           return socket.destroy();
         }
 
+        const { tenantId, permissions } = authorized;
         wss.handleUpgrade(req, socket, head, (ws) => {
           alive.add(ws);
-          register(tenantId, ws);
+          register(tenantId, ws, permissions);
 
           ws.on("pong", () => alive.add(ws));
           ws.on("close", () => unregister(tenantId, ws));

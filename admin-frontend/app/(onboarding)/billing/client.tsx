@@ -6,6 +6,17 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { CreditCard, Loader2, ShieldAlert } from "lucide-react"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,6 +35,7 @@ import type { SubscriptionStatus } from "@vmaas/shared/types"
 
 import {
   cancelSubscription,
+  openBillingPortal,
   refreshAccessState,
   startCheckout,
 } from "../actions"
@@ -86,6 +98,17 @@ const PLANS: { id: SubscriptionPlan; label: string; hint: string }[] = [
   { id: "yearly", label: "Yearly", hint: "Billed once a year" },
 ]
 
+/** The statuses in which Stripe is still running the subscription — paid up
+ *  or owed. Choosing a plan would start a second one next to it, so the owner
+ *  is sent to Stripe's portal to settle it instead. Mirrors the backend's
+ *  checkout guard, which is the enforcing one. */
+const LIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = [
+  "active",
+  "trialing",
+  "past_due",
+  "unpaid",
+]
+
 /** What the browser was told when it came back from Stripe. `success` is not
  *  proof of anything — the webhook is — so it only sets the wording. */
 export type CheckoutOutcome = "success" | "canceled" | null
@@ -113,11 +136,14 @@ export function BillingClient({
   const [pending, startTransition] = useTransition()
   const [activePlan, setActivePlan] = useState<SubscriptionPlan | null>(null)
   const [gaveUpWaiting, setGaveUpWaiting] = useState(false)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
 
   const status = subscription?.status
   const copy = status ? STATUS_COPY[status] : null
   const hasAccess = accessState === "READY"
   const endingSoon = subscription?.cancelAtPeriodEnd === true
+  const hasLiveSubscription =
+    status !== undefined && LIVE_SUBSCRIPTION_STATUSES.includes(status)
 
   // Paid, but the session this page rendered from does not know it yet.
   const confirmingCheckout = checkoutOutcome === "success" && !hasAccess
@@ -178,7 +204,7 @@ export function BillingClient({
           error.status === 403
             ? "Only an owner can change billing for this organization."
             : error.status === 409
-              ? "This organization already has an active subscription."
+              ? "This organization already has a subscription."
               : "Could not open checkout. Please try again."
         )
         return
@@ -190,9 +216,29 @@ export function BillingClient({
     })
   }
 
+  function openPortal() {
+    startTransition(async () => {
+      const [error, session] = await openBillingPortal()
+
+      if (error) {
+        toast.error(
+          error.status === 403
+            ? "Only an owner can change billing for this organization."
+            : "Could not open the billing portal. Please try again."
+        )
+        return
+      }
+
+      // Stripe's portal is a different origin, so this leaves the app rather
+      // than going through the router.
+      window.location.href = session.url
+    })
+  }
+
   function cancel() {
     startTransition(async () => {
       const error = await cancelSubscription()
+      setConfirmingCancel(false)
 
       if (error) {
         toast.error(
@@ -327,15 +373,42 @@ export function BillingClient({
           <Button render={<Link href="/" />}>Go to dashboard</Button>
         )}
 
-        {/* Checkout is offered whenever there is no access: that covers a
-            first subscription and restarting a canceled or lapsed one. Not
-            while a checkout is still being confirmed, though — the plan
-            buttons under a "payment went through" message read as an
-            invitation to pay twice. */}
+        {/* A subscription Stripe is still running — past due, unpaid, or a
+            trial that just ended — is settled on Stripe's portal. A plan
+            button here would start a second subscription next to the one
+            that is owed. */}
         {isOwner &&
           !hasAccess &&
           !confirmingCheckout &&
-          accessState !== "SUBSCRIPTION_UNKNOWN" && (
+          accessState !== "SUBSCRIPTION_UNKNOWN" &&
+          hasLiveSubscription && (
+            <>
+              <Separator />
+              <Button onClick={openPortal} disabled={pending}>
+                {pending ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <CreditCard />
+                )}
+                Manage subscription
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                You will be taken to Stripe, where you can update your payment
+                method and pay what is owed.
+              </p>
+            </>
+          )}
+
+        {/* Checkout is offered whenever there is no access and no running
+            subscription: that covers a first subscription and restarting a
+            canceled or lapsed one. Not while a checkout is still being
+            confirmed, though — the plan buttons under a "payment went
+            through" message read as an invitation to pay twice. */}
+        {isOwner &&
+          !hasAccess &&
+          !confirmingCheckout &&
+          accessState !== "SUBSCRIPTION_UNKNOWN" &&
+          !hasLiveSubscription && (
             <>
               <Separator />
               <div className="space-y-2">
@@ -390,10 +463,40 @@ export function BillingClient({
           subscription?.currentPeriodEnd && (
             <>
               <Separator />
-              <Button variant="ghost" onClick={cancel} disabled={pending}>
-                {pending && <Loader2 className="animate-spin" />}
-                Cancel subscription
-              </Button>
+              <AlertDialog
+                open={confirmingCancel}
+                onOpenChange={setConfirmingCancel}
+              >
+                <AlertDialogTrigger
+                  render={<Button variant="ghost">Cancel subscription</Button>}
+                />
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>
+                      Cancel the subscription?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                      It will not renew. {organizationName} keeps access until{" "}
+                      {formatExpiry(subscription.currentPeriodEnd)}; after that,
+                      the application is locked until an owner chooses a plan
+                      again.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={pending}>
+                      Keep subscription
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      onClick={cancel}
+                      disabled={pending}
+                    >
+                      {pending && <Loader2 className="animate-spin" />}
+                      Cancel subscription
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </>
           )}
       </CardFooter>

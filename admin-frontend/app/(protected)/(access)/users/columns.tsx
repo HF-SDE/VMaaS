@@ -147,8 +147,15 @@ export function createUserColumns({
       ),
       cell: ({ row }) =>
         canChangeRoles && tenantRoles && !isSelf(row.original) ? (
-          // RoleSelect owns its own PUT, so the cell needs no handler.
-          <RoleSelect tenant_roles={tenantRoles} member={row.original} />
+          // RoleSelect owns its own PUT, so the cell needs no handler. Keyed
+          // on the membership and its saved role: rows are matched by index,
+          // so after a refetch (a removal shifts every row below it) the
+          // select would otherwise keep the role it showed for someone else.
+          <RoleSelect
+            key={`${row.original.id}:${row.original.role.id}`}
+            tenant_roles={tenantRoles}
+            member={row.original}
+          />
         ) : (
           <Badge variant="secondary">{row.original.role.name}</Badge>
         ),

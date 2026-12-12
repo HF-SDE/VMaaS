@@ -17,11 +17,14 @@
 
 namespace purchase_task
 {
-    /// Load the price table, install the ISR, start the drain task.
+    /// Restore the outbox and the own sales, load the price table, install
+    /// the ISR, start the drain task.
     /// @param dispense_timeout_ms From config.json timings.dispense_timeout_ms;
     ///        how long a paid vend waits for DONE before it is booked Failed. 0 disables.
-    /// @return False when there are no prices, in which case cash is disabled
-    ///         and the firmware behaves as it did before this feature.
+    /// @return False when cash is disabled. Without prices that lasts only
+    ///         until set_prices() delivers the first ones (tick() then starts
+    ///         cash sales); until then the firmware behaves as it did before
+    ///         this feature.
     bool begin(vmaas::CharLcd &lcd, bool display_ok, MotorClient &motor, uint32_t dispense_timeout_ms);
 
     /**
@@ -37,9 +40,11 @@ namespace purchase_task
      * policy (prices::apply_backend()). The currency in @p fresh is ignored
      * and the live one kept. The currency and the coin calibration are the
      * machine's own, read from /storage/cash.json once, at boot (see
-     * prices.h); the calibration was copied into the CoinAcceptor and
-     * Purchase state machines when begin() constructed them, so a new
-     * cash.json takes effect at the next reboot and not before.
+     * prices.h); the calibration is copied into the CoinAcceptor and
+     * Purchase state machines when they are built, so a new cash.json takes
+     * effect at the next reboot and not before. A machine that booted
+     * without prices has no state machines yet: the next tick() builds them
+     * from the calibration read at boot and starts cash sales.
      */
     void set_prices(const prices::Table &fresh);
 
@@ -97,6 +102,11 @@ namespace purchase_task
      * still happen normally, only the display write is deferred), and
      * clearing it resynchronises the display with whatever purchase_task's
      * state actually is by then.
+     *
+     * Nothing can be dispensed meanwhile and the customer cannot see the
+     * purchase, so turning it on cancels a purchase nobody has paid into
+     * yet, and the coin slot stays blocked (where INHIBIT is wired) until it
+     * is turned off.
      */
     void set_motor_fault(bool fault_on);
 }

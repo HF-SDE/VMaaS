@@ -42,11 +42,11 @@ export function NewMachineDialog() {
       onOpenChange={(next) => (next ? setOpen(true) : close())}
     >
       <DialogTrigger
-        render={<Button variant="default">Create machine</Button>}
+        render={<Button variant="default">Claim machine</Button>}
       />
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{claimed ? "Setup code" : "Create machine"}</DialogTitle>
+          <DialogTitle>{claimed ? "Setup code" : "Claim machine"}</DialogTitle>
           <DialogDescription>
             {claimed
               ? "The machine is now yours. Finish setting it up on the machine itself."

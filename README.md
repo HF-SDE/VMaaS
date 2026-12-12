@@ -16,7 +16,7 @@ machines are ESP32-based and talk to the platform over mutually authenticated TL
 | [Main-Controller/](Main-Controller/) | Firmware for the machine's brain: keypad, display, Wi-Fi/BLE provisioning, activation, purchases, door lock, offline event outbox. |
 | [Motorcontrol/](Motorcontrol/) | Firmware for the motor driver. Receives commands from the Main-Controller over UART and turns the slot steppers. |
 | [docker/](docker/), [config/](config/) | Compose files (dev + prod), nginx, EMQX config, env-var templates. |
-| [docs/](docs/) | Guides, API reference, OpenAPI spec, design specs. |
+| [docs/](docs/) | User guides, other guides, API reference, OpenAPI spec, design specs. |
 
 ## Getting started
 
@@ -134,7 +134,7 @@ Live alerts reach the browser over a WebSocket at `/api/ws`.
 ## CI and deployment
 
 - **Pull requests to `main`** run backend typecheck + tests and frontend lint + typecheck + tests + production build
-  ([.github/workflows/check.yml](.github/workflows/check.yml)).
+  ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 - **Pushes to `main`** run the same checks, then deploy to production on a self-hosted runner.
 - Production is one Docker host running [docker/docker-compose.prod.yml](docker/docker-compose.prod.yml). See
   [docs/guides/production-deployment.md](docs/guides/production-deployment.md).
@@ -144,5 +144,6 @@ Live alerts reach the browser over a WebSocket at `/api/ws`.
 | Doc | For |
 | --- | --- |
 | [docs/api-endpoints.md](docs/api-endpoints.md) / [docs/openapi.yaml](docs/openapi.yaml) | Every API endpoint (the endpoint reference is in Danish). |
+| [docs/user-guide/](docs/user-guide/README.md) | User guides for every feature of the admin app and the machine, with screenshots. |
 | [docs/guides/first-time-setup.md](docs/guides/first-time-setup.md) | Bringing a physical machine online. |
 | [docs/guides/production-deployment.md](docs/guides/production-deployment.md) | Running the stack in production. |

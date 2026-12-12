@@ -1,4 +1,7 @@
 import { useState, type PointerEvent } from "react"
+import { toast } from "sonner"
+
+import { DEVICE_MAX_SLOT } from "@vmaas/shared/types/slot"
 
 import { NEW_SLOT_CAPACITY } from "../constants"
 import { cellAtPoint } from "../grid-placement"
@@ -100,9 +103,17 @@ export function useSlotDragging({
     const { slots } = layout
 
     if (slotKey === null) {
+      const slotNumber = nextSlotNumber(slots)
+      if (slotNumber === null) {
+        toast.error(`A machine can have at most ${DEVICE_MAX_SLOT} slots`, {
+          description: `The machine can only address slots 1-${DEVICE_MAX_SLOT}. Delete a slot before drawing a new one.`,
+        })
+        return
+      }
+
       const newSlot: EditorSlot = {
         key: crypto.randomUUID(),
-        slotNumber: nextSlotNumber(slots),
+        slotNumber,
         ...rect,
         quantity: 0,
         capacity: NEW_SLOT_CAPACITY,

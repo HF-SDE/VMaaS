@@ -112,6 +112,15 @@ describe("trackPriceSync", () => {
     )
   })
 
+  // A busy machine finishes the sale first, and the firmware allows that up to
+  // 120 s (Main-Controller `wiring_result_timeout_ms`).
+  it("is still waiting after the firmware's 120 s for a busy machine", () => {
+    trackPriceSync([outcome({})])
+    vi.advanceTimersByTime(120_000)
+
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
   it("turns it red when the machine does not answer in time", () => {
     trackPriceSync([outcome({})])
     vi.advanceTimersByTime(PRICE_SYNC_TIMEOUT_MS)

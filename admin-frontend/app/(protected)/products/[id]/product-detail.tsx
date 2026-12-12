@@ -153,12 +153,13 @@ export async function ProductDetailLoader({
               <DetailRow label="Archived">{formatDate(archivedAt)}</DetailRow>
             )}
 
-            {/* Says why Delete is missing: a product stocked by a slot cannot
-                be deleted, and the actions leave that button out entirely. */}
-            <DetailRow label="Machine slots">
+            {/* Says why Delete is missing: a product that is in a slot or has
+                sales cannot be deleted, and the actions leave that button out
+                entirely. */}
+            <DetailRow label="Slots and sales">
               {product.canDelete
-                ? "Not stocked in any slot"
-                : "Stocked in at least one slot — it cannot be deleted"}
+                ? "Not in any slot and no sales"
+                : "In a slot or has sales — it cannot be deleted, only archived"}
             </DetailRow>
 
             <DetailRow label="ID">

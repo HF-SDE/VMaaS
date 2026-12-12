@@ -49,8 +49,7 @@ export function DeleteMachineDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            The machine will be permanently deleted. Its slots and sales history
-            go with it, so this cannot be undone.
+            The machine will be permanently deleted. This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

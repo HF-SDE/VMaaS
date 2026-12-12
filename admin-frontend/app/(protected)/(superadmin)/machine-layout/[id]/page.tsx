@@ -7,6 +7,7 @@ import Loader from "@/components/loader/loader"
 import { fetchData } from "@/lib/data/data-fetch"
 import { MachineForLayout } from "@/types/responses"
 
+import { MachineId } from "../components/machine-id"
 import { EditorSlot, SlotGridEditor } from "../components/slot-grid-editor"
 import { machineLoadErrorMessage } from "../messages"
 
@@ -78,6 +79,7 @@ async function MachineLayoutLoader({
         <p className="font-mono text-sm text-muted-foreground">
           {machine.serialNumber}
         </p>
+        <MachineId id={machine.id} />
         <p className="text-muted-foreground">
           {machine.site
             ? `Placed at ${machine.site.name}. Set up the slot layout of the machine.`

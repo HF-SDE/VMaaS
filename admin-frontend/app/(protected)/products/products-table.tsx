@@ -9,6 +9,10 @@ import {
   DataTable,
   type DataTableInstance,
 } from "@/components/data-table-generic"
+import {
+  DEFAULT_ORDER_BY,
+  DEFAULT_ORDER_DIR,
+} from "@/components/ui/data-table-sort"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { FieldLabel } from "@/components/ui/field"
@@ -35,8 +39,6 @@ import { fetchData } from "@/lib/data/data-fetch"
 const COLUMN_VISIBILITY_KEY = "products-table:column-visibility"
 
 const DEFAULT_PAGE_SIZE = 10
-const DEFAULT_ORDER_BY = "createdAt"
-const DEFAULT_ORDER_DIR = "desc"
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -218,7 +220,7 @@ export function ProductsDataTable({
         <div className="relative w-full max-w-sm">
           <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Søg produkter..."
+            placeholder="Search products..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="pl-8"
@@ -226,7 +228,7 @@ export function ProductsDataTable({
         </div>
         {totalCount > 0 && (
           <p className="text-sm text-muted-foreground">
-            {totalCount} produkt{totalCount !== 1 ? "er" : ""}
+            {totalCount} product{totalCount !== 1 ? "s" : ""}
           </p>
         )}
       </div>
@@ -240,7 +242,7 @@ export function ProductsDataTable({
             updateParams({ archived: checked ? "1" : null, page: null })
           }
         />
-        Vis arkiverede
+        Show archived
       </FieldLabel>
 
       {/* Column visibility dropdown */}
