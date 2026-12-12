@@ -49,7 +49,6 @@ flowchart TD
     A([VMaaS: Pick Slot]) -- "type slot number, press #" --> B{Price and stock}
     B -- "no price" --> N[Not for sale<br/>4 s] --> A
     B -- "nothing left" --> S[Sold out<br/>4 s] --> A
-    B -- "unsent sales store full" --> O[OUT OF SERVICE<br/>sales queue full<br/>4 s] --> A
     B -- "ok" --> P[Slot 12  15.00kr<br/>Insert  15.00kr]
     P -- "coin" --> P
     P -- "# on empty entry,<br/>nothing paid yet" --> C[Cancelled<br/>2 s] --> A
@@ -156,10 +155,6 @@ Before it opens the coin slot, the machine checks the chosen slot:
   the machine has not yet received a recent price change.
 - `Sold out` (4 seconds): the machine's stock count for the slot is 0. See
   [Stock on the machine](#stock-on-the-machine).
-- `OUT OF SERVICE` / `sales queue full` (4 seconds): the machine already holds
-  as many unsent sales as it can store, so it could not record this one. It
-  sells again as soon as some have been sent. See
-  [When the machine is offline](#when-the-machine-is-offline).
 
 No money is taken in any of these cases, and nothing is recorded.
 
@@ -214,10 +209,9 @@ before: usually `VMaaS: Pick Slot`, or the slot and price during a purchase.
 | (unchanged) | `Timed out` | White | No coin for 60 s. Inserted money is kept; nothing is recorded. | 4 s |
 | (unchanged) | `Not for sale` | White | The slot has no price. | 4 s |
 | (unchanged) | `Sold out` | White | The slot has no stock left. | 4 s |
-| `OUT OF SERVICE` | `sales queue full` | White | The machine holds as many unsent sales as it can store, so it starts no sale until some have been sent. No money is taken. | 4 s |
 | (unchanged) | `Cancelled` | White | The slot choice was cancelled before any money went in. | 2 s |
 | (unchanged) | `Slot 12 chosen` | White | Cash sales are off: the machine has no prices yet, or its coin input failed at start-up. The machine only notes the choice. See [Troubleshooting](#troubleshooting). | 2 s |
-| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be stored, because the machine's storage failed. The item may have been delivered. | 4 s |
+| `MACHINE FAULT` | `no sale recorded` | White | The motor answered but the sale could not be stored. The item may have been delivered. | 4 s |
 | (unchanged) | `Code: ***_` | White | A door code is being typed. Each digit shows as `*`. | Until `#`, or 15 s idle |
 | (unchanged) | `Door released` | White | The door code was right and the lock was released. | 2 s |
 | (unchanged) | `Door error` | White | The door code was right, but the lock could not be released. The door stays locked. | 2 s |
@@ -317,10 +311,10 @@ When the connection is back:
 
 Limits to keep in mind:
 
-- The machine can hold roughly 240 unsent sales. When that store is full it
-  stops selling: choosing a slot shows `OUT OF SERVICE` / `sales queue full`
-  and no money is taken. It sells again as soon as some sales have been sent.
-  Bring the machine back online well before that.
+- The machine can hold roughly 240 unsent sales. Past that, each further sale
+  shows `MACHINE FAULT` / `no sale recorded`: the item may be delivered, but the
+  sale is not stored and the machine's stock count is not reduced. Bring the
+  machine back online well before that.
 - The door-release queue holds 128 KB. If it fills, the oldest unsent records
   are dropped.
 
@@ -489,8 +483,7 @@ prices for slots 1–32 only.
 | `SLOT 12 FAILED` straight after payment | The motor board refused the slot, usually because the slot is not in its wiring table. Ask a super admin to check and publish the layout. |
 | The item came out but the sale shows as **Failed** | The vend took longer than the dispense timeout. Raise `timings.dispense_timeout_ms`. |
 | `MOTOR CONFIG ERR`, red screen | The motor board has no valid slot configuration. If a layout has been published for the machine, it is re-sent to the motor board automatically (at most every 30 seconds) and the screen clears by itself. Otherwise ask a super admin to publish the layout, or fix the motor board's `config.json`. |
-| `OUT OF SERVICE` / `sales queue full` | The machine holds about 240 unsent sales and cannot store another, so it starts no sale. Get the machine back online: it sells again as soon as the first sales have been sent (about one every 10 seconds). |
-| `MACHINE FAULT` / `no sale recorded` | The sale could not be saved because the machine's storage failed. The item may have been delivered. Restart the machine; if it happens again, have the controller checked. |
+| `MACHINE FAULT` / `no sale recorded` | The sale could not be saved: the store of unsent sales is full (roughly 240 sales offline) or the flash failed. Get the machine back online so the backlog empties. |
 | `Door error` | The code was right but the lock relay could not be driven, usually because it failed to start at boot. The door stays locked. Check the relay wiring and restart the machine. |
 | `Door released` but the door does not open | The relay fired. Check the lock's wiring and power. If the lock needs a longer pulse, raise `timings.door_unlock_ms` (2 000 ms at most). |
 | `Wrong code` with the right code | The door code is set in the machine's configuration file and may differ from what you expect. The shipped code is `1234`. |
